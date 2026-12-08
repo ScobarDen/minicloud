@@ -1,0 +1,67 @@
+// English messages of the panel, the reference locale: ru.ts is typed as
+// `typeof en`, so a key missing in Russian is a compile error.
+export default {
+  app: {
+    servers: 'Servers',
+    order: 'Order server',
+    logout: 'Log out',
+    language: 'Language',
+  },
+  login: {
+    title: 'Sign in to your panel',
+    email: 'E-mail',
+    password: 'Password',
+    submit: 'Sign in',
+    customersOnly: 'This panel is for customers. Support staff use the support console.',
+  },
+  servers: {
+    title: 'My servers',
+    empty: 'No servers yet.',
+    name: 'Name',
+    plan: 'Plan',
+    status: 'Status',
+    ip: 'IP',
+    created: 'Created',
+    actions: 'Actions',
+    prev: 'Previous',
+    next: 'Next',
+    page: 'Page {page} of {pages}',
+  },
+  actions: {
+    start: 'Start',
+    stop: 'Stop',
+    delete: 'Delete',
+    confirmDelete: 'Delete server {name}?',
+  },
+  order: {
+    title: 'Order a server',
+    name: 'Server name',
+    nameHint: '3-32 characters: lowercase letters, digits, dashes',
+    plan: 'Plan',
+    perMonth: '{price} / month',
+    specs: '{cpu} vCPU · {ram} GB RAM · {disk} GB SSD',
+    submit: 'Order',
+  },
+  server: {
+    history: 'Status history',
+    when: 'When',
+    from: 'From',
+    to: 'To',
+    actor: 'Actor',
+    back: 'Back to list',
+  },
+  status: {
+    pending: 'Pending',
+    provisioning: 'Provisioning',
+    running: 'Running',
+    failed: 'Failed',
+    starting: 'Starting',
+    stopping: 'Stopping',
+    stopped: 'Stopped',
+    deleting: 'Deleting',
+    deleted: 'Deleted',
+  },
+  common: {
+    loading: 'Loading…',
+  },
+};

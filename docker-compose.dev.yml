@@ -1,0 +1,76 @@
+# Development override: hot reload inside containers.
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+# Compose merges this file on top of docker-compose.yml: only the keys below
+# change. Every app is built up to its `dev` stage (all dev dependencies,
+# no production pruning) and the sources from your disk are bind-mounted
+# over the copies baked into the image, so an edit on the host is seen by the
+# watcher in the container. Shared packages (contracts, api-client) are built
+# into the image: after changing them, rebuild with --build.
+
+x-polling: &polling
+  # File change events do not cross the Docker Desktop VM boundary reliably
+  # (notably on Windows), so watchers fall back to polling.
+  CHOKIDAR_USEPOLLING: 'true'
+  VITE_USE_POLLING: 'true'
+  TSC_WATCHFILE: DynamicPriorityPolling
+
+services:
+  api:
+    build:
+      target: dev
+    # Separate tag: `migrate` keeps using the runtime image minicloud/api:latest.
+    image: minicloud/api:dev
+    environment:
+      <<: *polling
+    volumes:
+      - ./apps/api/src:/repo/apps/api/src
+
+  worker:
+    build:
+      target: dev
+    image: minicloud/worker:dev
+    environment:
+      <<: *polling
+    volumes:
+      - ./apps/worker/src:/repo/apps/worker/src
+
+  site:
+    build:
+      target: dev
+    image: minicloud/site:dev
+    environment:
+      <<: *polling
+    ports: !override
+      - '3001:3001'
+    # The whole app folder is mounted (pages, components, server, ...), and two
+    # anonymous volumes keep the container's own node_modules and .nuxt from
+    # being hidden by the host folder.
+    volumes:
+      - ./apps/site:/repo/apps/site
+      - /repo/apps/site/node_modules
+      - /repo/apps/site/.nuxt
+
+  panel:
+    build:
+      target: dev
+    image: minicloud/panel:dev
+    environment:
+      <<: *polling
+      # The Vite dev server proxies /api; inside the network the api is "api".
+      API_PROXY_TARGET: http://api:3000
+    ports: !override
+      - '8081:8081'
+    volumes:
+      - ./apps/panel/src:/repo/apps/panel/src
+
+  support:
+    build:
+      target: dev
+    image: minicloud/support:dev
+    environment:
+      <<: *polling
+      API_PROXY_TARGET: http://api:3000
+    ports: !override
+      - '8082:8082'
+    volumes:
+      - ./apps/support/src:/repo/apps/support/src

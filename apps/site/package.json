@@ -1,0 +1,26 @@
+{
+  "name": "@minicloud/site",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Public storefront: Nuxt 3 SSR pages with plans and sign-up.",
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev --port 3001",
+    "build": "nuxt build",
+    "start": "node .output/server/index.mjs",
+    "typecheck": "nuxt prepare && vue-tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@minicloud/api-client": "workspace:*",
+    "@minicloud/ui-tokens": "workspace:*",
+    "nuxt": "^3.15.0",
+    "vue": "^3.5.13",
+    "vue-router": "^4.5.0"
+  },
+  "devDependencies": {
+    "typescript": "~5.7.2",
+    "vitest": "^3.0.0",
+    "vue-tsc": "^2.2.0"
+  }
+}

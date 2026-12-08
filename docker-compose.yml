@@ -1,0 +1,196 @@
+# The whole MiniCloud stack in one command: `docker compose up --build`.
+# Start order is driven by healthchecks, not by guesses:
+#   mysql, rabbitmq (healthy) -> migrate (runs once, exits 0) -> api, worker
+#   api (healthy) -> site, panel, support
+# All services join the default network "<folder>_default" that compose
+# creates; inside it every service is reachable by its name (mysql, api, ...).
+# Values come from .env (see .env.example); ${VAR:-default} keeps it optional.
+
+# Shared settings for the two Node backends (api and worker), merged into
+# each service with `<<: *backend-env`. An x- key is ignored by compose itself.
+x-backend-env: &backend-env
+  DB_HOST: mysql
+  DB_PORT: 3306
+  DB_USER: ${MYSQL_USER:-minicloud}
+  DB_PASSWORD: ${MYSQL_PASSWORD:-minicloud}
+  DB_NAME: ${MYSQL_DATABASE:-minicloud}
+  # "rabbitmq" is the service name below, resolved by compose's DNS.
+  RABBITMQ_URL: amqp://${RABBITMQ_USER:-minicloud}:${RABBITMQ_PASSWORD:-minicloud}@rabbitmq:5672
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      # On first start the image creates this database and user for the apps.
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-minicloud}
+      MYSQL_USER: ${MYSQL_USER:-minicloud}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-minicloud}
+    # Named volume: data survives `docker compose down` (use `down -v` to wipe).
+    volumes:
+      - mysql-data:/var/lib/mysql
+    # Exposed for DB tools on the host and for local `pnpm dev`.
+    ports:
+      - '3306:3306'
+    # A running container is not a ready database: MySQL needs several seconds
+    # to initialize. Services with `condition: service_healthy` wait for this.
+    # $$ escapes $ for compose, so the shell inside the container expands it.
+    healthcheck:
+      test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  rabbitmq:
+    # The -management tag adds the web UI on :15672 (queues, DLQ, messages).
+    image: rabbitmq:4.0-management-alpine
+    # RabbitMQ names its data directory after the node name, which includes
+    # the hostname. A fixed hostname keeps queues and messages across
+    # container re-creation (otherwise each new container id = empty broker).
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-minicloud}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-minicloud}
+    # Only the database directory goes to the volume. Mounting the whole
+    # /var/lib/rabbitmq also captures .erlang.cookie, which then fails with
+    # "eacces" when the volume's owner differs from the rabbitmq user.
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq/mnesia
+    ports:
+      - '5672:5672'
+      - '15672:15672'
+    # `ping` checks that the node is up and the broker answers.
+    healthcheck:
+      test: ['CMD', 'rabbitmq-diagnostics', '-q', 'ping']
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+
+  # One-shot job: applies TypeORM migrations, seeds demo data, exits.
+  # Runs from the api image (same code, different command), so schema and
+  # entities always come from the same build.
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: runtime
+    image: minicloud/api:latest
+    environment:
+      <<: *backend-env
+    command:
+      [
+        'sh',
+        '-c',
+        'node_modules/.bin/typeorm migration:run -d dist/database/data-source.js && node dist/database/seed.js',
+      ]
+    depends_on:
+      mysql:
+        condition: service_healthy
+    # A finished job must stay finished, not be restarted in a loop.
+    restart: 'no'
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: runtime
+    image: minicloud/api:latest
+    environment:
+      <<: *backend-env
+      PORT: 3000
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-change-me-access}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-change-me-refresh}
+      JWT_ACCESS_TTL_SECONDS: ${JWT_ACCESS_TTL_SECONDS:-900}
+      JWT_REFRESH_TTL_SECONDS: ${JWT_REFRESH_TTL_SECONDS:-604800}
+    ports:
+      - '3000:3000'
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      # Do not start until the schema exists: the api never creates tables.
+      migrate:
+        condition: service_completed_successfully
+    # /api/health answers 200 only when MySQL and RabbitMQ both respond;
+    # the frontends below wait for it. wget is part of busybox in alpine.
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/api/health']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+      target: runtime
+    image: minicloud/worker:latest
+    environment:
+      <<: *backend-env
+      PROVISION_FAILURE_RATE: ${PROVISION_FAILURE_RATE:-0.3}
+      PROVISION_MIN_DELAY_MS: ${PROVISION_MIN_DELAY_MS:-2000}
+      PROVISION_MAX_DELAY_MS: ${PROVISION_MAX_DELAY_MS:-5000}
+      RETRY_DELAY_MS: ${RETRY_DELAY_MS:-5000}
+      WORKER_PREFETCH: ${WORKER_PREFETCH:-5}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # Public storefront (Nuxt SSR). Renders pages on the server: it talks to the
+  # api over the internal network (api:3000), the browser talks only to the site.
+  site:
+    build:
+      context: .
+      dockerfile: apps/site/Dockerfile
+      target: runtime
+    image: minicloud/site:latest
+    environment:
+      NUXT_API_INTERNAL_URL: http://api:3000
+      NUXT_PUBLIC_PANEL_URL: http://localhost:8081
+    ports:
+      - '3001:3000'
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Customer panel (Vue SPA) served by nginx, which also proxies /api to the api.
+  panel:
+    build:
+      context: .
+      dockerfile: apps/panel/Dockerfile
+      target: runtime
+    image: minicloud/panel:latest
+    ports:
+      - '8081:8080'
+    # nginx resolves `api` when it starts, so the api container must exist.
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Support console (React SPA), same nginx setup as the panel.
+  support:
+    build:
+      context: .
+      dockerfile: apps/support/Dockerfile
+      target: runtime
+    image: minicloud/support:latest
+    ports:
+      - '8082:8080'
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  mysql-data:
+  rabbitmq-data:

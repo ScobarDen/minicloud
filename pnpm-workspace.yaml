@@ -1,0 +1,6 @@
+# Workspace layout: every folder under apps/ and packages/ is a separate package.
+# Packages reference each other with "workspace:*", so pnpm links them locally
+# instead of downloading them from a registry.
+packages:
+  - 'apps/*'
+  - 'packages/*'
