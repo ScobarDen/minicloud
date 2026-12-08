@@ -1,37 +1,36 @@
-# ADR-0003: Run provisioning in a separate worker process
+# ADR-0003: Создавать серверы в отдельном процессе-воркере
 
-- Status: accepted
-- Date: 2026-12-08
+- Статус: принято
+- Дата: 2026-12-08
 
-## Context
+## Контекст
 
-Command handling could run inside the api process (a consumer next to the
-controllers) or in its own process.
+Обработку команд можно было бы делать внутри процесса api (потребитель рядом
+с контроллерами) или в отдельном процессе.
 
-## Decision
+## Решение
 
-`apps/worker` is a separate NestJS _standalone application_
-(`NestFactory.createApplicationContext`): Nest DI and lifecycle hooks, no
-HTTP server. It shares the MySQL database with the api but owns no schema:
-migrations live in the api; the worker maps only the columns it touches
-(`apps/worker/src/entities`).
+`apps/worker` — отдельное _standalone-приложение_ NestJS
+(`NestFactory.createApplicationContext`): DI и lifecycle-хуки Nest есть, HTTP-сервера нет.
+Он делит базу MySQL с api, но не владеет схемой: миграции живут в api, а
+воркер маппит только те колонки, которые трогает (`apps/worker/src/entities`).
 
-## Why
+## Почему
 
-- **Different scaling.** HTTP load and provisioning load grow independently.
-  Ten workers and two api instances is a valid setup.
-- **Failure isolation.** A stuck or crashing provisioning step does not take
-  the HTTP API down, and an api deploy does not interrupt provisioning.
-- **Different resources.** Real provisioning would need credentials for the
-  hypervisor; only the worker should hold them.
-- **Clear boundary.** The only contract between api and worker is the message
-  format in `packages/contracts/src/messaging.ts` plus the shared tables.
+- **Разное масштабирование.** HTTP-нагрузка и нагрузка на создание серверов
+  растут независимо. Десять воркеров и два инстанса api — нормальная конфигурация.
+- **Изоляция сбоев.** Зависший или падающий шаг создания не роняет HTTP API,
+  а деплой api не прерывает создание серверов.
+- **Разные ресурсы.** Настоящему созданию серверов нужны доступы к гипервизору;
+  держать их должен только воркер.
+- **Чёткая граница.** Единственный контракт между api и воркером — формат
+  сообщений в `packages/contracts/src/messaging.ts` плюс общие таблицы.
 
-## Consequences
+## Последствия
 
-- Two deployables instead of one.
-- Shared database = coupling on the schema. Acceptable at this size; the
-  alternative (worker owns its own store and reports everything via events)
-  is the next step if teams split.
-- The worker needs the same DB credentials; in production it should get a
-  user with UPDATE rights on `servers` and INSERT on `server_events` only.
+- Два деплоймента вместо одного.
+- Общая база означает связанность через схему. На таком размере это приемлемо;
+  если команды разделятся, следующий шаг — свой стор у воркера и обмен всем
+  через события.
+- Воркеру нужны те же доступы к БД; в продакшене ему стоит выдать пользователя
+  с правами только на UPDATE в `servers` и INSERT в `server_events`.

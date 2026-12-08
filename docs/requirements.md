@@ -1,127 +1,127 @@
-# MiniCloud requirements
+# Требования MiniCloud
 
-User stories with acceptance criteria. Each story names the code that
-implements it, so you can jump from a requirement to the implementation.
+User stories с критериями приёмки. У каждой истории указан код, который её
+реализует, так что от требования можно сразу перейти к реализации.
 
-Roles: **visitor** (not logged in), **customer**, **support**.
-
----
-
-## Storefront (apps/site)
-
-### US-1. See the price list
-
-As a visitor I want to see all plans with CPU, RAM, disk and price, so that I can pick one.
-
-- Given plans exist, when I open `/`, then the HTML returned by the server already contains every plan (SSR, no client fetch needed).
-- The page has a title, description and `og:*` tags.
-- Plans are sorted by price ascending.
-- If the api is unavailable, the page still renders and shows an error message.
-
-Code: `apps/site/pages/index.vue`, `apps/api/src/plans/*`.
-
-### US-2. Register
-
-As a visitor I want to create an account with e-mail and password, so that I can order servers.
-
-- Password shorter than 8 characters or an invalid e-mail is rejected with field messages (400, `details`).
-- A registered e-mail is rejected with 409.
-- After success I see a link to the customer panel.
-- The browser talks only to the site origin; the Nuxt server route proxies to the api.
-
-Code: `apps/site/pages/register.vue`, `apps/site/server/api/v1/[...path].ts`, `apps/api/src/auth/*`.
+Роли: **посетитель** (не залогинен), **клиент** (customer), **поддержка** (support).
 
 ---
 
-## Customer panel (apps/panel)
+## Витрина (apps/site)
 
-### US-3. Log in
+### US-1. Посмотреть тарифы
 
-As a customer I want to log in, so that I see my servers.
+Как посетитель я хочу видеть все тарифы с CPU, RAM, диском и ценой, чтобы выбрать подходящий.
 
-- Wrong e-mail or password gives one generic message (no hint which one was wrong).
-- The session survives a page reload (tokens in localStorage, user restored via `GET /users/me`).
-- An expired access token is refreshed automatically once; if refresh fails, I am sent to login.
-- A support account cannot use the panel.
+- Если тарифы есть, то при открытии `/` HTML от сервера уже содержит все тарифы (SSR, клиенту ничего не нужно догружать).
+- У страницы есть title, description и теги `og:*`.
+- Тарифы отсортированы по цене по возрастанию.
+- Если api недоступен, страница всё равно рендерится и показывает сообщение об ошибке.
 
-### US-4. List my servers
+Код: `apps/site/pages/index.vue`, `apps/api/src/plans/*`.
 
-- I see only my own servers, newest first, 10 per page, without deleted ones.
-- Each server shows name, plan, status (colored badge), IP.
-- Another customer's server id gives 404, not 403.
+### US-2. Зарегистрироваться
 
-### US-5. Order a server
+Как посетитель я хочу создать аккаунт по e-mail и паролю, чтобы заказывать серверы.
 
-As a customer I want to order a server by picking a plan and a name.
+- Пароль короче 8 символов или некорректный e-mail отклоняются с сообщениями по полям (400, `details`).
+- Уже зарегистрированный e-mail отклоняется с 409.
+- После успеха я вижу ссылку на панель клиента.
+- Браузер общается только с origin сайта; серверный маршрут Nuxt проксирует запрос в api.
 
-- The api answers `202 Accepted` immediately with status `pending`.
-- Name: 3–32 chars, lowercase letters, digits, dashes; otherwise 400.
-- Submitting the same order twice (double click, network retry) creates one server: the client sends an `Idempotency-Key`, the api returns the first server for a repeated key.
-- The new server appears in my list right away.
-
-Code: `apps/panel/src/views/OrderView.vue`, `apps/api/src/servers/servers.service.ts#order`.
-
-### US-6. Watch statuses live
-
-- Without reloading, I see `pending → provisioning → running` (or `failed`) within seconds.
-- When running, the IP appears.
-- Updates arrive via Server-Sent Events; on a network blip the stream reconnects by itself.
-
-Code: `apps/panel/src/stores/servers.ts#connectStream`, `apps/api/src/servers/servers.controller.ts#stream`.
-
-### US-7. Start, stop, delete
-
-- Stop is available for `running`, start for `stopped`, delete for any status except `deleting`/`deleted`.
-- A command not allowed in the current status returns 409 with the reason.
-- Each command answers 202 and moves the server to `stopping`/`starting`/`deleting`; the worker finishes it.
-
-### US-8. See the history of a server
-
-- I see every status change with time and actor (me or the worker).
+Код: `apps/site/pages/register.vue`, `apps/site/server/api/v1/[...path].ts`, `apps/api/src/auth/*`.
 
 ---
 
-## Support console (apps/support)
+## Панель клиента (apps/panel)
 
-### US-9. Log in as support
+### US-3. Войти
 
-- Only accounts with role `support` can log in; customers get an error.
-- Every `/api/v1/support/*` endpoint answers 403 to customers (enforced by the api, not only by the UI).
+Как клиент я хочу войти, чтобы увидеть свои серверы.
 
-### US-10. Find users and servers
+- При неверном e-mail или пароле показывается одно общее сообщение, без подсказки, что именно не так.
+- Сессия переживает перезагрузку страницы: токены лежат в localStorage, пользователь восстанавливается через `GET /users/me`.
+- Истёкший access-токен один раз автоматически обновляется; если обновление не удалось, меня отправляет на логин.
+- Аккаунт поддержки не может пользоваться панелью.
 
-- Search users by part of the e-mail, paged.
-- Search servers by part of the name, exact id or owner e-mail, filter by status, paged.
-- Filters are part of the URL, so a search can be shared as a link.
+### US-4. Список моих серверов
 
-### US-11. Investigate and retry a failed provisioning
+- Я вижу только свои серверы, новые сверху, по 10 на страницу, без удалённых.
+- У каждого сервера видны имя, тариф, статус (цветной бейдж) и IP.
+- На id чужого сервера приходит 404, а не 403.
 
-- On a server page I see its full `ServerEvent` history.
-- For a `failed` server there is a "Retry provisioning" button; it moves the server to `pending` and sends a new provision command.
-- The retry is recorded in the history with my user as the actor.
+### US-5. Заказать сервер
 
-### US-12. Status report
+Как клиент я хочу заказать сервер, выбрав тариф и имя.
 
-- I see a table "plan × status → count" (built with a TypeORM QueryBuilder `GROUP BY`).
+- api сразу отвечает `202 Accepted` со статусом `pending`.
+- Имя: 3–32 символа, строчные буквы, цифры и дефисы; иначе 400.
+- Повторная отправка того же заказа (двойной клик, ретрай после сетевой ошибки) создаёт один сервер: клиент шлёт `Idempotency-Key`, и на повторный ключ api возвращает первый сервер.
+- Новый сервер сразу появляется в моём списке.
+
+Код: `apps/panel/src/views/OrderView.vue`, `apps/api/src/servers/servers.service.ts#order`.
+
+### US-6. Следить за статусами вживую
+
+- Без перезагрузки страницы я за несколько секунд вижу `pending → provisioning → running` (или `failed`).
+- Когда сервер запущен, появляется IP.
+- Обновления приходят через Server-Sent Events; после сетевого сбоя поток переподключается сам.
+
+Код: `apps/panel/src/stores/servers.ts#connectStream`, `apps/api/src/servers/servers.controller.ts#stream`.
+
+### US-7. Запустить, остановить, удалить
+
+- Stop доступен для `running`, start для `stopped`, delete для любого статуса, кроме `deleting`/`deleted`.
+- Команда, недопустимая в текущем статусе, возвращает 409 с причиной.
+- Каждая команда отвечает 202 и переводит сервер в `stopping`/`starting`/`deleting`; дальше работу заканчивает воркер.
+
+### US-8. Смотреть историю сервера
+
+- Я вижу каждую смену статуса со временем и тем, кто её сделал (я или воркер).
 
 ---
 
-## Worker (apps/worker)
+## Консоль поддержки (apps/support)
 
-### US-13. Provision servers asynchronously
+### US-9. Вход для поддержки
 
-- Provisioning takes 2–5 s (simulated) and fails randomly (30% by default).
-- A failed attempt is retried after a delay, up to 3 attempts in total.
-- After the 3rd failure the server becomes `failed` and the message goes to the dead-letter queue.
-- A redelivered message never provisions the same server twice.
-- Every status change is written to `server_events` and published as `server.status`.
+- Войти могут только аккаунты с ролью `support`; клиенту показывается ошибка.
+- Любой эндпоинт `/api/v1/support/*` отвечает клиентам 403. Это проверяет api, а не только UI.
+
+### US-10. Искать пользователей и серверы
+
+- Поиск пользователей по части e-mail, с пагинацией.
+- Поиск серверов по части имени, точному id или e-mail владельца, фильтр по статусу, с пагинацией.
+- Фильтры хранятся в URL, так что поиском можно поделиться ссылкой.
+
+### US-11. Разобраться с упавшим созданием и перезапустить его
+
+- На странице сервера я вижу всю историю `ServerEvent`.
+- У сервера в статусе `failed` есть кнопка «Retry provisioning»: она переводит сервер в `pending` и отправляет новую команду на создание.
+- Перезапуск попадает в историю, исполнителем указан мой пользователь.
+
+### US-12. Отчёт по статусам
+
+- Я вижу таблицу «тариф × статус → количество», построенную через `GROUP BY` в TypeORM QueryBuilder.
 
 ---
 
-## Non-functional
+## Воркер (apps/worker)
 
-- `docker compose up --build` starts the whole system with no manual steps; migrations and seed run automatically.
-- `pnpm typecheck`, `pnpm test`, `pnpm lint` pass from the repo root.
-- Every error response has the same JSON shape (`ApiError` in `packages/contracts`).
-- OpenAPI docs at `/api/docs`, health at `/api/health`.
-- No container runs as root.
+### US-13. Создавать серверы асинхронно
+
+- Создание занимает 2–5 с (имитация) и случайно падает (по умолчанию в 30% случаев).
+- Упавшая попытка повторяется с задержкой, всего не больше 3 попыток.
+- После 3-го сбоя сервер получает статус `failed`, а сообщение уходит в dead-letter queue.
+- Повторно доставленное сообщение никогда не создаёт один и тот же сервер дважды.
+- Каждая смена статуса пишется в `server_events` и публикуется как `server.status`.
+
+---
+
+## Нефункциональные требования
+
+- `docker compose up --build` поднимает всю систему без ручных шагов; миграции и seed запускаются сами.
+- `pnpm typecheck`, `pnpm test`, `pnpm lint` проходят из корня репозитория.
+- Любой ответ с ошибкой имеет одну и ту же JSON-форму (`ApiError` в `packages/contracts`).
+- Документация OpenAPI на `/api/docs`, healthcheck на `/api/health`.
+- Ни один контейнер не запускается от root.

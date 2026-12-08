@@ -1,36 +1,37 @@
-# ADR-0004: Manage the schema with TypeORM migrations, never `synchronize`
+# ADR-0004: Управлять схемой миграциями TypeORM, никогда не `synchronize`
 
-- Status: accepted
-- Date: 2026-12-08
+- Статус: принято
+- Дата: 2026-12-08
 
-## Context
+## Контекст
 
-TypeORM can create and alter tables on startup from entity metadata
-(`synchronize: true`). It is convenient on day one and dangerous afterwards:
+TypeORM умеет создавать и менять таблицы при старте по метаданным сущностей
+(`synchronize: true`). В первый день это удобно, дальше опасно:
 
-- renaming a property looks like "drop column + add column": data is lost;
-- the change happens on whatever database the app connects to, unreviewed;
-- two services (api and worker) with slightly different entities over the
-  same table would fight over the schema;
-- there is no record of what changed when, and no way back.
+- переименование свойства выглядит как «удалить колонку + добавить колонку»,
+  и данные теряются;
+- изменение применяется к той базе, к которой подключилось приложение, без ревью;
+- два сервиса (api и воркер) с немного разными сущностями поверх одной
+  таблицы будут воевать за схему;
+- нет записи о том, что и когда менялось, и нет пути назад.
 
-## Decision
+## Решение
 
-- `synchronize: false` everywhere (`apps/api/src/database/typeorm-options.ts`,
+- `synchronize: false` везде (`apps/api/src/database/typeorm-options.ts`,
   `apps/worker/src/worker.module.ts`).
-- Schema changes are migrations in `apps/api/src/database/migrations`, plain
-  SQL in `up()` and its exact inverse in `down()`. They can be drafted with
-  `typeorm migration:generate` and then reviewed like code.
-- Migrations run in a dedicated one-shot compose service `migrate` before
-  the api and worker start (`depends_on: condition: service_completed_successfully`).
-  The api never alters the schema at runtime.
-- Applied migrations are tracked by TypeORM in the `migrations` table, so
-  each runs exactly once.
+- Изменения схемы — это миграции в `apps/api/src/database/migrations`: чистый
+  SQL в `up()` и его точная противоположность в `down()`. Черновик можно
+  получить через `typeorm migration:generate`, а потом ревьюить как код.
+- Миграции выполняет отдельная одноразовая служба compose `migrate` до старта
+  api и воркера (`depends_on: condition: service_completed_successfully`).
+  api никогда не меняет схему в рантайме.
+- Применённые миграции TypeORM отслеживает в таблице `migrations`, поэтому
+  каждая выполняется ровно один раз.
 
-## Consequences
+## Последствия
 
-- Schema changes are reviewed, versioned and reproducible on every machine.
-- Running several api replicas is safe: none of them races to migrate.
-- Developers must write a migration for every entity change; the entity and
-  the migration must agree (the e2e path through Docker catches mismatches).
-- Seed data runs in the same job right after migrations and is idempotent.
+- Изменения схемы проходят ревью, версионируются и воспроизводятся на любой машине.
+- Несколько реплик api запускать безопасно: ни одна не бросается мигрировать.
+- На каждое изменение сущности разработчик пишет миграцию; сущность и
+  миграция должны совпадать (расхождения ловит сквозной прогон через Docker).
+- Seed выполняется в той же job сразу после миграций и идемпотентен.

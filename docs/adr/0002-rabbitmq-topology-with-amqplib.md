@@ -1,63 +1,65 @@
-# ADR-0002: RabbitMQ topology with plain amqplib, delayed retries and a DLQ
+# ADR-0002: Топология RabbitMQ на чистом amqplib, отложенные ретраи и DLQ
 
-- Status: accepted
-- Date: 2026-12-08
+- Статус: принято
+- Дата: 2026-12-08
 
-## Context
+## Контекст
 
-We need commands from api to worker, events from worker to every api
-instance, delayed retries and a dead-letter queue. Two options in NestJS:
+Нам нужны команды от api к воркеру, события от воркера к каждому инстансу api,
+отложенные ретраи и dead-letter-очередь. В NestJS есть два варианта:
 
-1. `@nestjs/microservices` with the RMQ transport: little code, but it
-   declares one queue per microservice, hides exchanges, and its retry/DLQ
-   story requires workarounds.
-2. `amqplib` directly: more code, but every exchange, queue argument, ack and
-   nack is visible.
+1. `@nestjs/microservices` с транспортом RMQ: кода мало, но он объявляет одну
+   очередь на микросервис, прячет exchanges, а ретраи и DLQ на нём делаются
+   обходными путями.
+2. Напрямую `amqplib`: кода больше, зато видны каждый exchange, каждый
+   аргумент очереди, каждый ack и nack.
 
-MiniCloud is a learning project; seeing the mechanics is the point.
+MiniCloud учебный проект, и смысл как раз в том, чтобы видеть механику.
 
-## Decision
+## Решение
 
-Use `amqplib`, declare the topology explicitly (`apps/worker/src/rabbit/rabbit.service.ts`):
+Используем `amqplib` и объявляем топологию явно (`apps/worker/src/rabbit/rabbit.service.ts`):
 
 ```
 api ──server.provision|start|stop|delete──▶ minicloud.commands (direct)
                                               │
                                               ▼
                               worker.server-commands (DLX = minicloud.dlx)
-                                │ fail, attempt < 3: publish copy with x-attempt+1
+                                │ сбой, attempt < 3: публикуем копию с x-attempt+1
                                 │   ──▶ minicloud.retry (fanout)
                                 │         ──▶ worker.server-commands.retry
-                                │               (TTL 5 s, DLX = minicloud.commands)
-                                │               └─ expires ─▶ back to main queue
-                                │ fail, attempt = 3: nack(requeue=false)
+                                │               (TTL 5 с, DLX = minicloud.commands)
+                                │               └─ истёк TTL ─▶ обратно в основную очередь
+                                │ сбой, attempt = 3: nack(requeue=false)
                                 ▼
                          minicloud.dlx (fanout) ──▶ worker.server-commands.dlq
 
-worker ──server.status──▶ minicloud.events (fanout) ──▶ one exclusive queue per api instance
+worker ──server.status──▶ minicloud.events (fanout) ──▶ своя эксклюзивная очередь у каждого инстанса api
 ```
 
-Rules:
+Правила:
 
-- **Manual acknowledgements.** A message is acked only after the handler has
-  committed its DB changes. A crash before that means redelivery, so
-  handlers are idempotent (compare-and-set on status).
-- **Retry through a TTL queue**, not `nack(requeue=true)`: requeue returns the
-  message instantly (busy loop) and has no attempt counter. The TTL queue
-  gives a delay with only built-in features, no delayed-message plugin.
-- **Publish retry copy, then ack** the original: a crash in between yields a
-  duplicate (absorbed by idempotency) instead of a lost command.
-- **Poison messages** (unparseable JSON) go straight to the DLQ.
-- **prefetch = 5** caps unacked messages per worker, so a backlog spreads over
-  several workers instead of piling into one.
-- **Events use a fanout exchange with server-named exclusive queues**, so
-  every api instance gets every event for its own SSE clients. Events are
-  consumed with `noAck`: a lost notification only delays a UI update.
+- **Ручные подтверждения.** Сообщение подтверждается (ack) только после того,
+  как обработчик закоммитил изменения в БД. Падение до этого момента означает
+  повторную доставку, поэтому обработчики идемпотентны (compare-and-set по статусу).
+- **Ретрай через очередь с TTL**, а не через `nack(requeue=true)`: requeue
+  возвращает сообщение мгновенно (busy loop) и не считает попытки. Очередь с
+  TTL даёт задержку штатными средствами, без плагина delayed-message.
+- **Сначала публикуем копию для ретрая, потом подтверждаем оригинал.** Падение
+  между этими шагами даст дубль (его поглотит идемпотентность), а не
+  потерянную команду.
+- **Ядовитые сообщения** (JSON, который не парсится) сразу уходят в DLQ.
+- **prefetch = 5** ограничивает число неподтверждённых сообщений на воркер,
+  чтобы бэклог распределялся по нескольким воркерам, а не копился в одном.
+- **События идут через fanout exchange в эксклюзивные очереди с именем от
+  сервера**, так что каждый инстанс api получает каждое событие для своих
+  SSE-клиентов. События читаются с `noAck`: потерянное уведомление лишь
+  задержит обновление UI.
 
-## Consequences
+## Последствия
 
-- Everything is observable in the management UI (http://localhost:15672).
-- Queue arguments are immutable: changing `RETRY_DELAY_MS` needs the retry
-  queue deleted first (declaring it with other arguments fails with
+- Всё видно в management UI (http://localhost:15672).
+- Аргументы очереди неизменяемы: чтобы поменять `RETRY_DELAY_MS`, сначала
+  удали retry-очередь (объявление с другими аргументами падает с
   `PRECONDITION_FAILED`).
-- More code than the Nest transport; acceptable for clarity.
+- Кода больше, чем с Nest-транспортом; ради наглядности это приемлемо.

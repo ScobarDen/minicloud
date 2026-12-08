@@ -1,42 +1,42 @@
-# ADR-0006: Three clients on three frameworks, sharing contracts and an API client
+# ADR-0006: Три клиента на трёх фреймворках с общими контрактами и API-клиентом
 
-- Status: accepted
-- Date: 2026-12-08
+- Статус: принято
+- Дата: 2026-12-08
 
-## Context
+## Контекст
 
-MiniCloud has three audiences with different needs:
+У MiniCloud три аудитории с разными потребностями:
 
-| Client         | Audience                           | Main need                           | Framework                     |
-| -------------- | ---------------------------------- | ----------------------------------- | ----------------------------- |
-| `apps/site`    | anonymous visitors, search engines | SEO, fast first paint               | Nuxt 3 (SSR)                  |
-| `apps/panel`   | customers                          | interactive app, live updates, i18n | Vue 3 SPA + Pinia             |
-| `apps/support` | staff                              | data-heavy search and tables, forms | React 18 SPA + TanStack Query |
+| Клиент         | Аудитория                        | Главная потребность                     | Фреймворк                     |
+| -------------- | -------------------------------- | --------------------------------------- | ----------------------------- |
+| `apps/site`    | анонимные посетители, поисковики | SEO, быстрая первая отрисовка           | Nuxt 3 (SSR)                  |
+| `apps/panel`   | клиенты                          | интерактивность, живые обновления, i18n | Vue 3 SPA + Pinia             |
+| `apps/support` | сотрудники                       | поиск и таблицы с данными, формы        | React 18 SPA + TanStack Query |
 
-In a real company the split would follow the needs (SSR for the storefront,
-SPA for logged-in tools) and the teams. Here the frameworks are also chosen
-to show the same task solved three ways: compare how each loads a list
-(comments in `apps/panel/src/stores/servers.ts`,
+В реальной компании разделение шло бы от потребностей (SSR для витрины, SPA
+для инструментов за логином) и от команд. Здесь фреймворки выбраны ещё и для
+того, чтобы показать одну задачу, решённую тремя способами: сравни, как каждый
+загружает список (комментарии в `apps/panel/src/stores/servers.ts`,
 `apps/site/pages/index.vue`, `apps/support/src/pages/ServersPage.tsx`).
 
-## Decision
+## Решение
 
-- Each client is a separate app with its own build and image: separate
-  deploys, separate failure domains, no lowest-common-denominator framework.
-- Nothing about the API is duplicated: `packages/contracts` holds the types,
-  `packages/api-client` the HTTP calls (URLs, headers, Idempotency-Key, token
-  refresh, error envelope). A breaking API change breaks the clients' build,
-  not production.
-- Look and feel are shared through CSS variables only (`packages/ui-tokens`),
-  no shared component library: components cannot be shared across Vue and
-  React anyway, tokens can.
-- SPAs are served by nginx that also proxies `/api` to the api: same origin,
-  no CORS, no api URL baked into the bundle. The Nuxt site proxies through a
-  Nitro server route and calls the api over the internal network during SSR.
+- Каждый клиент — отдельное приложение со своей сборкой и образом: отдельные
+  деплои, отдельные домены отказа, никакого фреймворка «по наименьшему
+  общему знаменателю».
+- Ничего про API не дублируется: типы лежат в `packages/contracts`, HTTP-вызовы
+  в `packages/api-client` (URL, заголовки, Idempotency-Key, обновление токена,
+  формат ошибки). Ломающее изменение API ломает сборку клиентов, а не продакшен.
+- Внешний вид общий только через CSS-переменные (`packages/ui-tokens`), без
+  общей библиотеки компонентов: компоненты между Vue и React всё равно не
+  поделить, а токены можно.
+- SPA раздаёт nginx, который заодно проксирует `/api` в api: один origin, нет
+  CORS, URL api не вшит в бандл. Сайт на Nuxt проксирует через серверный
+  маршрут Nitro, а во время SSR ходит в api по внутренней сети.
 
-## Consequences
+## Последствия
 
-- Three toolchains to keep up to date.
-- The shared packages are built (tsup, ESM + CJS) before apps; root scripts
-  `typecheck`/`test`/`dev` do it first.
-- Adding a fourth client costs only the UI; the data layer already exists.
+- Три тулчейна, которые надо обновлять.
+- Общие пакеты собираются (tsup, ESM + CJS) раньше приложений; корневые
+  скрипты `typecheck`/`test`/`dev` делают это первым делом.
+- Четвёртый клиент стоит только UI: слой данных уже готов.

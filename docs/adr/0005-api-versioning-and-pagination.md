@@ -1,49 +1,50 @@
-# ADR-0005: Version the API in the path; paginate with page/limit
+# ADR-0005: Версия API в пути; пагинация через page/limit
 
-- Status: accepted
-- Date: 2026-12-08
+- Статус: принято
+- Дата: 2026-12-08
 
-## Versioning
+## Версионирование
 
-### Decision
+### Решение
 
-URI versioning: every product endpoint lives under `/api/v1/...`
+Версия в URI: все продуктовые эндпоинты живут под `/api/v1/...`
 (`app.setGlobalPrefix('api')` + `enableVersioning({ type: URI, defaultVersion: '1' })`
-in `apps/api/src/configure-app.ts`). Infrastructure endpoints are
+в `apps/api/src/configure-app.ts`). Инфраструктурные эндпоинты помечены
 `VERSION_NEUTRAL`: `/api/health`, `/api/docs`.
 
-### Rules
+### Правила
 
-- Additive changes (a new optional field, a new endpoint) stay in v1.
-- A breaking change (removed/renamed field, changed meaning, stricter
-  validation) gets a v2 controller next to v1: `@Controller({ path: 'servers', version: '2' })`.
-- v1 lives until all three clients have moved; the shared `api-client`
-  makes that a single-package change.
+- Добавляющие изменения (новое необязательное поле, новый эндпоинт) остаются в v1.
+- Ломающее изменение (удалено или переименовано поле, поменялся смысл,
+  ужесточилась валидация) получает контроллер v2 рядом с v1:
+  `@Controller({ path: 'servers', version: '2' })`.
+- v1 живёт, пока на новую версию не переедут все три клиента; благодаря общему
+  `api-client` это изменение в одном пакете.
 
-### Why the path and not a header
+### Почему в пути, а не в заголовке
 
-Visible in logs, links, Swagger and browser dev tools; trivially routable by
-proxies; no client needs custom header logic. The downside (one resource,
-several URLs) does not matter here.
+Версию видно в логах, ссылках, Swagger и devtools браузера, прокси
+маршрутизируют её тривиально, ни одному клиенту не нужна своя логика
+заголовков. Минус (у одного ресурса несколько URL) здесь не важен.
 
-## Pagination
+## Пагинация
 
-### Decision
+### Решение
 
-`?page=1&limit=20` (limit capped at 100), response envelope
-`{ items, page, limit, total }` (`Page<T>` in contracts).
+`?page=1&limit=20` (limit не больше 100), конверт ответа
+`{ items, page, limit, total }` (`Page<T>` в contracts).
 
-### Why not a cursor
+### Почему не курсор
 
-|                                     | page/limit                | cursor       |
-| ----------------------------------- | ------------------------- | ------------ |
-| Jump to page N, show "page 3 of 12" | yes                       | no           |
-| Stable under concurrent inserts     | no (items shift)          | yes          |
-| Cost on deep pages                  | OFFSET scans skipped rows | constant     |
-| Simplicity for the client           | trivial                   | opaque token |
+|                                           | page/limit                          | курсор             |
+| ----------------------------------------- | ----------------------------------- | ------------------ |
+| Перейти на страницу N, «страница 3 из 12» | да                                  | нет                |
+| Стабильность при параллельных вставках    | нет (элементы съезжают)             | да                 |
+| Цена глубоких страниц                     | OFFSET сканирует пропущенные строки | постоянная         |
+| Простота для клиента                      | тривиально                          | непрозрачный токен |
 
-Our lists are short (a customer's servers, support search results) and both
-UIs show numbered pages; the support console even keeps the page in the URL.
-Offset cost and shifting rows are acceptable at this scale. An infinite feed
-or a table with millions of rows (e.g. all `server_events`) would get a
-cursor (`createdAt,id` of the last item) instead.
+Наши списки короткие (серверы клиента, результаты поиска поддержки), и оба UI
+показывают номера страниц; консоль поддержки даже хранит страницу в URL.
+Цена OFFSET и съезжающие строки на таком масштабе приемлемы. Бесконечная лента
+или таблица на миллионы строк (например, все `server_events`) получила бы
+курсор (`createdAt,id` последнего элемента).

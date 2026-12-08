@@ -1,53 +1,53 @@
-# ADR-0007: Deliver live status updates with Server-Sent Events
+# ADR-0007: Доставлять живые обновления статусов через Server-Sent Events
 
-- Status: accepted
-- Date: 2026-12-08
+- Статус: принято
+- Дата: 2026-12-08
 
-## Context
+## Контекст
 
-The panel must show `pending → provisioning → running` without reloading.
-Options: polling, WebSockets, Server-Sent Events.
+Панель должна показывать `pending → provisioning → running` без перезагрузки.
+Варианты: polling, WebSockets, Server-Sent Events.
 
-## Decision
+## Решение
 
-SSE at `GET /api/v1/servers/stream`, fed from RabbitMQ:
+SSE на `GET /api/v1/servers/stream`, данные приходят из RabbitMQ:
 
 ```
 worker ── server.status ──▶ minicloud.events (fanout)
-   ──▶ exclusive queue of api instance N ──▶ RabbitService.statusEvents$ (RxJS Subject)
-   ──▶ ServersController.stream(): filter by owner (support sees all)
-   ──▶ "data: {...}\n\n" over a long HTTP response
-   ──▶ EventSource in the panel ──▶ Pinia servers.applyStatusEvent()
+   ──▶ эксклюзивная очередь инстанса api N ──▶ RabbitService.statusEvents$ (RxJS Subject)
+   ──▶ ServersController.stream(): фильтр по владельцу (поддержка видит всё)
+   ──▶ "data: {...}\n\n" в длинном HTTP-ответе
+   ──▶ EventSource в панели ──▶ Pinia servers.applyStatusEvent()
 ```
 
-The api also publishes its own transitions (pending, stopping, ...) to the
-same exchange, so every tab and every api instance sees them too.
+api публикует в тот же exchange и свои переходы (pending, stopping, ...),
+поэтому их тоже видят все вкладки и все инстансы api.
 
-## Why SSE
+## Почему SSE
 
-- Traffic is one-way (server → browser); WebSockets' two-way channel is
-  unused complexity.
-- Plain HTTP: works through nginx and the Vite proxy with
-  `proxy_buffering off`, no upgrade handshake.
-- `EventSource` reconnects automatically.
-- Nest supports it natively with `@Sse()` returning an Observable.
+- Трафик односторонний (сервер → браузер); двусторонний канал WebSockets
+  был бы лишней сложностью.
+- Обычный HTTP: проходит через nginx и прокси Vite с `proxy_buffering off`,
+  без upgrade-рукопожатия.
+- `EventSource` переподключается сам.
+- Nest поддерживает это из коробки: `@Sse()` возвращает Observable.
 
-Polling would also work, with a delay up to the poll interval and wasted
-requests when nothing changes. The support console does use polling on a
-single server page; it is simpler there and only one user watches it.
+Polling тоже сработал бы, но с задержкой до интервала опроса и лишними
+запросами, когда ничего не меняется. Консоль поддержки как раз использует
+polling на странице одного сервера: там это проще, и смотрит на неё один человек.
 
-## Trade-off: the token is in the URL
+## Компромисс: токен в URL
 
-`EventSource` cannot set an `Authorization` header. The JWT guard therefore
-accepts `?access_token=` **only** on routes marked `@AllowQueryToken()` (just
-this one). Tokens in URLs can end up in access logs; the access token is
-short-lived (15 min) to limit that. Alternatives: a cookie-based session for
-the stream, or a one-time stream ticket from a separate endpoint.
+`EventSource` не умеет ставить заголовок `Authorization`. Поэтому JWT guard
+принимает `?access_token=` **только** на маршрутах с `@AllowQueryToken()`
+(это ровно один маршрут). Токены в URL могут попасть в access-логи; чтобы
+ограничить ущерб, access-токен живёт недолго (15 минут). Альтернативы: сессия
+на cookie для потока или одноразовый тикет на поток от отдельного эндпоинта.
 
-## Consequences
+## Последствия
 
-- One open HTTP connection per browser tab.
-- The stream carries only events after connect; the page loads the current
-  state via REST first, then applies events on top.
-- After the access token expires the stream closes; the panel refreshes the
-  token and reopens it.
+- Одно открытое HTTP-соединение на вкладку браузера.
+- Поток несёт только события после подключения; страница сначала загружает
+  текущее состояние через REST, потом накладывает события поверх.
+- Когда access-токен истекает, поток закрывается; панель обновляет токен и
+  открывает поток заново.

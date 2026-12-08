@@ -1,45 +1,45 @@
-# ADR-0001: Provision servers asynchronously through a message queue
+# ADR-0001: Создавать серверы асинхронно через очередь сообщений
 
-- Status: accepted
-- Date: 2026-12-08
+- Статус: принято
+- Дата: 2026-12-08
 
-## Context
+## Контекст
 
-Creating a server takes seconds in MiniCloud's simulation and minutes in a
-real cloud. It can fail and must be retried. If `POST /servers` did the work
-inside the HTTP request:
+В симуляции MiniCloud создание сервера занимает секунды, в реальном облаке
+минуты. Оно может упасть, и его надо повторить. Если бы `POST /servers` делал
+всю работу внутри HTTP-запроса:
 
-- the request would hang for the whole duration and hit client, proxy and
-  load balancer timeouts;
-- a client retry after a timeout would start a second creation;
-- an api restart would lose work in progress;
-- the api's capacity would be tied to the slowest operation.
+- запрос висел бы всё это время и упирался в таймауты клиента, прокси и балансировщика;
+- ретрай клиента после таймаута запустил бы второе создание;
+- рестарт api потерял бы работу, которая была в процессе;
+- пропускная способность api зависела бы от самой медленной операции.
 
-## Decision
+## Решение
 
-`POST /api/v1/servers` only records the intent and hands the work over:
+`POST /api/v1/servers` только фиксирует намерение и передаёт работу дальше:
 
-1. In one MySQL transaction: insert the `servers` row with status `pending`
-   and its first `server_events` row.
-2. After commit, publish `server.provision` to RabbitMQ.
-3. Answer `202 Accepted` with the pending server.
+1. В одной транзакции MySQL вставляет строку `servers` со статусом `pending`
+   и её первую строку `server_events`.
+2. После коммита публикует `server.provision` в RabbitMQ.
+3. Отвечает `202 Accepted` с сервером в статусе pending.
 
-A separate worker (ADR-0003) consumes the command, performs the steps and
-reports progress back through `server.status` events (ADR-0007).
+Отдельный воркер (ADR-0003) забирает команду, выполняет шаги и сообщает о
+прогрессе событиями `server.status` (ADR-0007).
 
-Duplicate orders are prevented with an `Idempotency-Key` header, backed by a
-unique index `(owner_id, idempotency_key)`; the database, not application
-code, is the final judge in a race.
+Дубли заказов отсекает заголовок `Idempotency-Key` с уникальным индексом
+`(owner_id, idempotency_key)`. Последнее слово в гонке за базой, а не за кодом
+приложения.
 
-## Consequences
+## Последствия
 
-- Fast, predictable HTTP responses; the client follows progress via SSE.
-- Work survives restarts: messages are persistent, queues durable.
-- Retries and failure handling live in one place (the worker).
-- The UI must handle intermediate statuses; a state machine
-  (`packages/contracts/src/server-status.ts`) keeps them consistent.
-- **Known gap:** the DB commit and the publish are two separate operations.
-  If the process dies between them, the server stays `pending` forever. The
-  standard fix is the _transactional outbox_ (write the message into an
-  `outbox` table in the same transaction, a relay publishes it). We left it
-  out to keep the code short; it is the first thing to add for production.
+- Быстрые и предсказуемые HTTP-ответы; клиент следит за прогрессом через SSE.
+- Работа переживает рестарты: сообщения persistent, очереди durable.
+- Ретраи и обработка сбоев живут в одном месте, в воркере.
+- UI должен уметь показывать промежуточные статусы; согласованность держит
+  машина состояний (`packages/contracts/src/server-status.ts`).
+- **Известная дыра:** коммит в БД и публикация сообщения выполняются двумя
+  отдельными операциями. Если процесс умрёт между ними, сервер навсегда
+  останется в `pending`. Стандартное решение называется _transactional outbox_:
+  сообщение пишется в таблицу `outbox` в той же транзакции, а отдельный relay
+  его публикует. Мы его не делали, чтобы код остался коротким; для продакшена
+  это первое, что стоит добавить.
