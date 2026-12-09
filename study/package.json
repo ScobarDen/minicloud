@@ -1,0 +1,16 @@
+{
+  "name": "@minicloud/study",
+  "private": true,
+  "description": "Interview-prep handbook for a fullstack TypeScript developer, built on the MiniCloud codebase.",
+  "type": "module",
+  "scripts": {
+    "dev": "vitepress dev . --port 5190 --open",
+    "build": "vitepress build .",
+    "preview": "vitepress preview . --port 5190"
+  },
+  "devDependencies": {
+    "mermaid": "^11.4.1",
+    "vitepress": "^1.6.4",
+    "vitepress-plugin-mermaid": "^2.0.17"
+  }
+}

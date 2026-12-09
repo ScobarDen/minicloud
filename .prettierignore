@@ -3,3 +3,4 @@ pnpm-lock.yaml
 **/.output
 **/.nuxt
 **/coverage
+**/.vitepress/cache

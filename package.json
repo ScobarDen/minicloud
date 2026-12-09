@@ -9,11 +9,13 @@
   "scripts": {
     "build:packages": "pnpm --filter \"./packages/**\" build",
     "dev": "pnpm build:packages && pnpm --parallel --filter \"./apps/**\" --filter \"./packages/**\" dev",
-    "build": "pnpm -r build",
+    "build": "pnpm -r --filter \"!@minicloud/study\" build",
     "lint": "eslint .",
     "format": "prettier --write .",
     "typecheck": "pnpm build:packages && pnpm -r typecheck",
-    "test": "pnpm build:packages && pnpm -r test"
+    "test": "pnpm build:packages && pnpm -r test",
+    "study": "pnpm --filter @minicloud/study dev",
+    "study:build": "pnpm --filter @minicloud/study build"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",
