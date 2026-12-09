@@ -1,6 +1,6 @@
-// TypeORM mapping of `server_events`: an append-only audit log of status
-// changes. Both api (user commands) and worker (provisioning steps) insert
-// rows; nobody updates or deletes them.
+// TypeORM-маппинг `server_events`: append-only журнал аудита смен статуса.
+// Строки вставляют и api (пользовательские команды), и worker (шаги
+// provisioning); никто их не обновляет и не удаляет.
 import type { ServerStatus } from '@minicloud/contracts';
 import {
   Column,
@@ -24,7 +24,7 @@ export class ServerEventEntity {
   @JoinColumn({ name: 'server_id' })
   server: ServerEntity;
 
-  /** null for the very first event, when the server is created. */
+  /** null для самого первого события, когда сервер создаётся. */
   @Column({ name: 'from_status', type: 'varchar', length: 16, nullable: true })
   fromStatus: ServerStatus | null;
 

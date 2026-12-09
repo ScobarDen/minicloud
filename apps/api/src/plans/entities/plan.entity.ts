@@ -1,12 +1,12 @@
-// TypeORM mapping of the `plans` table (created in migrations/…-InitSchema.ts).
-// Column names are snake_case in MySQL and camelCase in code; `name:` on each
-// column makes that mapping explicit instead of relying on a naming strategy.
+// TypeORM-маппинг таблицы `plans` (создаётся в migrations/…-InitSchema.ts).
+// Имена колонок в MySQL в snake_case, а в коде в camelCase; `name:` у каждой
+// колонки делает это соответствие явным, а не полагается на naming strategy.
 import { Column, Entity, OneToMany, PrimaryColumn } from 'typeorm';
 import type { ServerEntity } from '../../servers/entities/server.entity';
 
 @Entity('plans')
 export class PlanEntity {
-  /** Human-readable slug ("starter"), chosen by us, so not generated. */
+  /** Человекочитаемый slug ("starter"), выбираем его сами, поэтому не генерируется. */
   @PrimaryColumn({ type: 'varchar', length: 32 })
   id: string;
 
@@ -22,12 +22,12 @@ export class PlanEntity {
   @Column({ name: 'disk_gb', type: 'int' })
   diskGb: number;
 
-  // int, not decimal: mysql2 returns DECIMAL as a string, which would leak
-  // into the API as "9.00". Whole currency units are enough for a sandbox.
+  // int, а не decimal: mysql2 возвращает DECIMAL строкой, и она протекла бы
+  // в API как "9.00". Для песочницы хватает целых денежных единиц.
   @Column({ name: 'price_monthly', type: 'int' })
   priceMonthly: number;
 
-  // String-based relation target avoids a circular import between entity files.
+  // Цель связи, заданная строкой, избавляет от циклического импорта между файлами сущностей.
   @OneToMany('ServerEntity', (server: ServerEntity) => server.plan)
   servers: ServerEntity[];
 }

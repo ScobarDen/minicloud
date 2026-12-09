@@ -1,8 +1,8 @@
 /*
- * Design tokens for MiniCloud. site, panel and support import this file once
- * at their entry point and build their own small components on top of these
- * variables. No component library: the goal is to show that a shared
- * look needs only shared variables, not shared components.
+ * Дизайн-токены MiniCloud. site, panel и support импортируют этот файл один раз
+ * в своей точке входа и строят поверх этих переменных собственные небольшие
+ * компоненты. Без библиотеки компонентов: цель — показать, что для общего
+ * внешнего вида нужны только общие переменные, а не общие компоненты.
  */
 :root {
   --mc-color-bg: #f6f7fb;
@@ -16,7 +16,7 @@
   --mc-color-success: #1f9d61;
   --mc-color-warning: #c98a07;
 
-  /* One color per server status, so the badge looks the same in every app. */
+  /* По одному цвету на статус сервера, чтобы бейдж выглядел одинаково во всех приложениях. */
   --mc-status-pending: #8a94a8;
   --mc-status-provisioning: var(--mc-color-warning);
   --mc-status-starting: var(--mc-color-warning);

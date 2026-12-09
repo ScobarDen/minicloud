@@ -1,10 +1,10 @@
-// Registration, login and token refresh. Issues two JWTs:
-//  - access (15 min): sent with every request, checked by JwtAuthGuard
-//    without touching the database;
-//  - refresh (7 days): only accepted by POST /auth/refresh to get a new pair.
-// Short access + long refresh limits the damage of a leaked access token.
-// Simplification: refresh tokens are not stored or rotated server-side, so
-// they cannot be revoked before expiry; a real system keeps a token table.
+// Регистрация, вход и обновление токенов. Выдаёт два JWT:
+//  - access (15 мин): отправляется с каждым запросом, JwtAuthGuard проверяет
+//    его, не трогая базу;
+//  - refresh (7 дней): принимается только POST /auth/refresh для новой пары.
+// Короткий access + длинный refresh ограничивают ущерб от утёкшего access-токена.
+// Упрощение: refresh-токены не хранятся и не ротируются на сервере, поэтому их
+// нельзя отозвать до истечения срока; в реальной системе есть таблица токенов.
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { AuthTokens, JwtPayload, LoginResponse, User } from '@minicloud/contracts';
@@ -30,8 +30,9 @@ export class AuthService {
 
   async login(email: string, password: string): Promise<LoginResponse> {
     const user = await this.users.findByEmailWithPassword(email.toLowerCase());
-    // Same message for "no such user" and "wrong password", so the endpoint
-    // cannot be used to find out which e-mails are registered.
+    // Одно и то же сообщение для "нет такого пользователя" и "неверный
+    // пароль", чтобы через эндпоинт нельзя было выяснить, какие e-mail
+    // зарегистрированы.
     if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
       throw new UnauthorizedException('Invalid email or password');
     }
@@ -48,7 +49,7 @@ export class AuthService {
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
     if (payload.type !== 'refresh') throw new UnauthorizedException('Not a refresh token');
-    // Re-read the user: role changes and deletions take effect on refresh.
+    // Перечитать пользователя: смена роли и удаление вступают в силу при refresh.
     return this.issueTokens(await this.users.getById(payload.sub));
   }
 

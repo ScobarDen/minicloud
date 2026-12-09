@@ -1,6 +1,6 @@
-// The one api client of the support console, built on @minicloud/api-client.
-// Every page and hook imports `api` from here; tokens live in localStorage so
-// a page reload keeps the session.
+// Единственный api-клиент консоли поддержки, построенный на @minicloud/api-client.
+// Все страницы и хуки импортируют `api` отсюда; токены хранятся в localStorage,
+// поэтому перезагрузка страницы сохраняет сессию.
 import { createApiClient, type AuthTokens } from '@minicloud/api-client';
 
 const ACCESS_KEY = 'minicloud.support.access';
@@ -20,13 +20,13 @@ export function hasTokens(): boolean {
   return localStorage.getItem(ACCESS_KEY) !== null;
 }
 
-// A separate client without refreshAccessToken for the refresh call itself:
-// otherwise a 401 from /auth/refresh would ask for another refresh and wait
-// on its own pending promise forever.
+// Отдельный клиент без refreshAccessToken для самого вызова refresh: иначе 401
+// от /auth/refresh запросил бы ещё один refresh и вечно ждал бы собственный
+// незавершённый promise.
 const bareClient = createApiClient({ baseUrl: '' });
 
-// Several queries can get 401 at the same moment when the access token
-// expires. Sharing one in-flight promise means one refresh call, not five.
+// Когда access token истекает, несколько queries могут получить 401 одновременно.
+// Общий promise для выполняющегося запроса даёт один вызов refresh, а не пять.
 let refreshing: Promise<string | null> | null = null;
 
 async function refresh(): Promise<string | null> {
@@ -42,7 +42,7 @@ async function refresh(): Promise<string | null> {
   }
 }
 
-// baseUrl '' = same origin: the Vite dev proxy or nginx forwards /api to the api.
+// baseUrl '' = тот же origin: dev-прокси Vite или nginx перенаправляет /api в api.
 export const api = createApiClient({
   baseUrl: '',
   getAccessToken: () => localStorage.getItem(ACCESS_KEY),

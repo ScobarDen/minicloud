@@ -1,10 +1,10 @@
-// The api's only door to RabbitMQ. Two jobs:
-//  1. publishCommand(): ServersService calls it after committing a change, so
-//     the worker picks the command up from the `minicloud.commands` exchange.
-//  2. statusEvents$: every `server.status` event (from the worker or from this
-//     api) lands here; the SSE endpoint subscribes and streams it to browsers.
-// The path of a status update: worker -> minicloud.events (fanout) -> this
-// instance's private queue -> statusEvents$ -> ServersController.stream() -> EventSource.
+// Единственная дверь api в RabbitMQ. Две задачи:
+//  1. publishCommand(): ServersService вызывает его после коммита изменения,
+//     и worker забирает команду из exchange `minicloud.commands`.
+//  2. statusEvents$: сюда попадает каждое событие `server.status` (от worker
+//     или от самого api); SSE-эндпоинт подписывается и стримит его в браузеры.
+// Путь обновления статуса: worker -> minicloud.events (fanout) -> приватная
+// очередь этого инстанса -> statusEvents$ -> ServersController.stream() -> EventSource.
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import {
   EXCHANGES,
@@ -35,17 +35,18 @@ export class RabbitService implements OnModuleInit, OnModuleDestroy {
     this.connection = await this.connectWithRetry();
     this.channel = await this.connection.createChannel();
 
-    // assertExchange is idempotent: it creates the exchange or checks that the
-    // existing one has the same settings. The worker asserts the same two, so
-    // whichever service starts first does not matter.
+    // assertExchange идемпотентен: создаёт exchange или проверяет, что у
+    // существующего те же настройки. Worker объявляет те же два, поэтому
+    // неважно, какой сервис стартует первым.
     await this.channel.assertExchange(EXCHANGES.commands, 'direct', { durable: true });
     await this.channel.assertExchange(EXCHANGES.events, 'fanout', { durable: true });
 
-    // A private queue per api instance: name '' lets the broker generate one,
-    // exclusive + autoDelete removes it when this process disconnects. With a
-    // fanout exchange every api instance gets every event, so each instance
-    // can serve its own SSE clients. A shared named queue would split events
-    // between instances instead (competing consumers).
+    // Своя приватная очередь на каждый инстанс api: с именем '' брокер
+    // генерирует его сам, exclusive + autoDelete удаляет очередь, когда этот
+    // процесс отключается. С fanout exchange каждый инстанс api получает каждое
+    // событие и может обслуживать своих SSE-клиентов. Общая именованная
+    // очередь, наоборот, делила бы события между инстансами (competing
+    // consumers).
     const { queue } = await this.channel.assertQueue('', { exclusive: true, autoDelete: true });
     await this.channel.bindQueue(queue, EXCHANGES.events, ROUTING_KEYS.status);
     await this.channel.consume(
@@ -58,9 +59,10 @@ export class RabbitService implements OnModuleInit, OnModuleDestroy {
           this.logger.warn(`Dropping malformed status event: ${String(error)}`);
         }
       },
-      // noAck: a lost UI notification is harmless; the next page load reads
-      // the true status from MySQL. Commands, in contrast, are acked manually
-      // in the worker because losing them would lose real work.
+      // noAck: потерянное уведомление в UI безвредно, следующая загрузка
+      // страницы прочитает настоящий статус из MySQL. Команды же worker
+      // подтверждает (ack) вручную, потому что их потеря означала бы потерю
+      // реальной работы.
       { noAck: true },
     );
     this.logger.log('Connected to RabbitMQ');
@@ -83,8 +85,8 @@ export class RabbitService implements OnModuleInit, OnModuleDestroy {
       requestedBy,
       occurredAt: new Date().toISOString(),
     };
-    // persistent: the message is written to disk and survives a broker
-    // restart (the queue is durable too, declared by the worker).
+    // persistent: сообщение пишется на диск и переживает рестарт брокера
+    // (очередь тоже durable, её объявляет worker).
     this.requireChannel().publish(EXCHANGES.commands, ROUTING_KEYS[type], this.encode(message), {
       persistent: true,
       messageId: message.messageId,
@@ -107,8 +109,9 @@ export class RabbitService implements OnModuleInit, OnModuleDestroy {
     return this.channel;
   }
 
-  // compose starts the api only after RabbitMQ is healthy, but a local
-  // `pnpm dev` may race the broker, so a few retries keep startup forgiving.
+  // compose запускает api только после того, как RabbitMQ стал healthy, но
+  // локальный `pnpm dev` может обогнать брокер, поэтому несколько повторов
+  // делают старт снисходительным к этому.
   private async connectWithRetry(): Promise<AmqpConnection> {
     for (let attempt = 1; ; attempt++) {
       try {

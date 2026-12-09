@@ -1,23 +1,23 @@
-// Cross-cutting API shapes: the error envelope every endpoint returns on
-// failure, the pagination envelope, auth payloads and support reports.
-// Clients rely on these to show errors and pages the same way everywhere.
+// Сквозные структуры API: конверт ошибки, который любой эндпоинт возвращает при
+// сбое, конверт пагинации, payload'ы аутентификации и отчёты поддержки. На них
+// опираются клиенты, чтобы везде одинаково показывать ошибки и страницы.
 import type { ServerStatus } from './server-status';
 import type { User } from './user';
 
 export const API_PREFIX = '/api/v1';
 
-/** The only error shape the api ever returns (built by the global exception filter). */
+/** Единственная форма ошибки, которую возвращает api (её строит глобальный exception filter). */
 export interface ApiError {
   statusCode: number;
   error: string;
   message: string;
-  /** Field-level validation messages, present for 400 responses. */
+  /** Сообщения валидации по полям, присутствуют в ответах 400. */
   details?: string[];
   path: string;
   timestamp: string;
 }
 
-/** page/limit pagination, see docs/adr/0005-api-versioning-and-pagination.md. */
+/** Пагинация page/limit, см. docs/adr/0005-api-versioning-and-pagination.md. */
 export interface PageQuery {
   page?: number;
   limit?: number;
@@ -48,7 +48,7 @@ export interface RefreshRequest {
   refreshToken: string;
 }
 
-/** What the api puts inside the access token. Guards read `role` from here. */
+/** Что api кладёт внутрь access-токена. Guard'ы читают `role` отсюда. */
 export interface JwtPayload {
   sub: string;
   email: string;

@@ -1,7 +1,7 @@
 /*
- * Styles of the support console: a handful of plain classes on top of the
- * shared tokens from @minicloud/ui-tokens (colors, spacing, radii). No
- * component library on purpose.
+ * Стили консоли поддержки: несколько простых классов поверх общих токенов из
+ * @minicloud/ui-tokens (цвета, отступы, радиусы). Библиотека компонентов
+ * намеренно не используется.
  */
 .header {
   display: flex;

@@ -1,31 +1,31 @@
-// HTTP-level setup shared by main.ts and the e2e tests, so tests exercise the
-// same prefix, versioning, validation and error format as production.
+// Настройка уровня HTTP, общая для main.ts и e2e-тестов, чтобы тесты проверяли
+// тот же префикс, версионирование, валидацию и формат ошибок, что и прод.
 import { ValidationPipe, VersioningType, type INestApplication } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AllExceptionsFilter } from './common/all-exceptions.filter';
 import { config } from './config';
 
 export function configureApp(app: INestApplication): void {
-  // /api + URI versioning => /api/v1/servers. A breaking change would add
-  // controllers with version '2' next to v1, see docs/adr/0005.
+  // /api + URI-версионирование => /api/v1/servers. Ломающее изменение добавило
+  // бы контроллеры с версией '2' рядом с v1, см. docs/adr/0005.
   app.setGlobalPrefix('api');
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
 
   app.useGlobalPipes(
     new ValidationPipe({
-      // Strip unknown fields and reject requests that send them: clients
-      // learn about typos instead of having them silently ignored.
+      // Вырезать неизвестные поля и отклонять запросы, которые их шлют:
+      // клиенты узнают об опечатках, а не получают их молчаливый игнор.
       whitelist: true,
       forbidNonWhitelisted: true,
-      // Turn plain JSON/query strings into DTO class instances (with defaults
-      // and @Type conversions applied).
+      // Превращать обычный JSON и строки query в экземпляры DTO-классов
+      // (с применёнными значениями по умолчанию и преобразованиями @Type).
       transform: true,
     }),
   );
   app.useGlobalFilters(new AllExceptionsFilter());
 
-  // Browsers call the api directly only in local `pnpm dev` without proxies;
-  // in Docker nginx/Nuxt proxy /api, so requests are same-origin anyway.
+  // Браузеры ходят в api напрямую только при локальном `pnpm dev` без прокси;
+  // в Docker /api проксируют nginx/Nuxt, так что запросы и так same-origin.
   app.enableCors({ origin: config.corsOrigins });
 
   const document = SwaggerModule.createDocument(

@@ -1,5 +1,5 @@
-// Russian messages of the panel. Typed as `typeof en` so both locales always
-// have the same keys.
+// Русские сообщения панели. Типизированы как `typeof en`, поэтому у обеих
+// локалей всегда одинаковый набор ключей.
 import type en from './en';
 
 const ru: typeof en = {

@@ -1,21 +1,22 @@
 <!--
-  Home page of the storefront: the price list, server-side rendered so search
-  engines and link previews see real plans in the HTML. Data comes from
-  GET /api/v1/plans through composables/useApi.ts.
+  Главная страница витрины: прайс-лист, отрендеренный на сервере, чтобы
+  поисковики и превью ссылок видели реальные планы в HTML. Данные приходят из
+  GET /api/v1/plans через composables/useApi.ts.
 -->
 <script setup lang="ts">
-// Explicit #imports instead of relying on auto-imports: easier to read
-// for newcomers, and the repo-wide ESLint config sees the names.
+// Явный #imports вместо автоимпортов: новичкам проще читать, а общий для
+// репозитория конфиг ESLint видит эти имена.
 import { useApi, useAsyncData, useSeoMeta } from '#imports';
 import PlanCard from '~/components/PlanCard.vue';
 
 const api = useApi();
 
-// The storefront's "list" is plans, not servers. Nuxt way: useAsyncData runs
-// on the server during SSR, the result is serialized into the page payload
-// and reused on hydration, so the browser does not fetch it again. The panel
-// instead loads servers in a Pinia store action after mount and patches them
-// from SSE; support keeps them in the TanStack Query cache with refetching.
+// "Список" витрины — это планы, а не серверы. Подход Nuxt: useAsyncData
+// выполняется на сервере во время SSR, результат сериализуется в payload
+// страницы и переиспользуется при hydration, так что браузер не запрашивает
+// его повторно. Панель же загружает серверы в action Pinia-стора после
+// монтирования и обновляет их из SSE; support держит их в кэше TanStack Query
+// с перезапросами.
 const { data: plans, error } = await useAsyncData('plans', () => api.plans.list());
 
 useSeoMeta({

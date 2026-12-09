@@ -1,17 +1,17 @@
-// RabbitMQ names and message shapes shared by apps/api (publisher of commands,
-// consumer of status events) and apps/worker (the opposite). Only names live
-// here; each app declares the parts of the topology it owns, see
-// docs/adr/0002-rabbitmq-topology.md for the full picture.
+// Имена RabbitMQ и структуры сообщений, общие для apps/api (публикует команды,
+// потребляет события статуса) и apps/worker (наоборот). Здесь живут только имена;
+// каждое приложение объявляет свою часть топологии, полная картина — в
+// docs/adr/0002-rabbitmq-topology.md.
 import type { ServerStatus } from './server-status';
 
 export const EXCHANGES = {
-  /** direct: api -> worker, one routing key per command. */
+  /** direct: api -> worker, по одному routing key на команду. */
   commands: 'minicloud.commands',
-  /** fanout: worker -> every api instance. */
+  /** fanout: worker -> каждый экземпляр api. */
   events: 'minicloud.events',
-  /** fanout: failed commands wait here (TTL) and flow back to `commands`. */
+  /** fanout: упавшие команды ждут здесь (TTL) и возвращаются в `commands`. */
   retry: 'minicloud.retry',
-  /** fanout: commands that failed too many times end up in the DLQ. */
+  /** fanout: команды, упавшие слишком много раз, попадают в DLQ. */
   deadLetter: 'minicloud.dlx',
 } as const;
 
@@ -31,18 +31,18 @@ export const ROUTING_KEYS = {
 
 export type ServerCommandType = 'provision' | 'start' | 'stop' | 'delete';
 
-/** Body of every message on the commands exchange. */
+/** Тело каждого сообщения в exchange команд. */
 export interface ServerCommandMessage {
-  /** Unique per command; lets the worker log and dedupe deliveries. */
+  /** Уникален для каждой команды; позволяет worker логировать и дедуплицировать доставки. */
   messageId: string;
   type: ServerCommandType;
   serverId: string;
-  /** "user:<id>" of whoever asked for it. */
+  /** "user:<id>" того, кто запросил команду. */
   requestedBy: string;
   occurredAt: string;
 }
 
-/** Body of every message on the events exchange (routing key server.status). */
+/** Тело каждого сообщения в exchange событий (routing key server.status). */
 export interface ServerStatusEvent {
   serverId: string;
   ownerId: string;
@@ -52,6 +52,6 @@ export interface ServerStatusEvent {
   occurredAt: string;
 }
 
-/** Header the worker uses to count delivery attempts across the retry loop. */
+/** Заголовок, которым worker считает попытки доставки в цикле повторов. */
 export const ATTEMPT_HEADER = 'x-attempt';
 export const MAX_ATTEMPTS = 3;

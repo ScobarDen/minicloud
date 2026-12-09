@@ -1,6 +1,7 @@
-// Auth feature module. JwtModule is registered without a global secret on
-// purpose: access and refresh tokens use different secrets, passed per call
-// in AuthService and JwtAuthGuard. It is global so the APP_GUARD can inject JwtService.
+// Фичемодуль аутентификации. JwtModule намеренно зарегистрирован без общего
+// секрета: access- и refresh-токены используют разные секреты, которые
+// передаются при каждом вызове в AuthService и JwtAuthGuard. Модуль глобальный,
+// чтобы APP_GUARD мог внедрить JwtService.
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { UsersModule } from '../users/users.module';

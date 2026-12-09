@@ -1,5 +1,5 @@
-// Pure display helpers for plans, used by components/PlanCard.vue.
-// Kept framework-free so they can be unit-tested without Nuxt.
+// Чистые хелперы отображения планов, используются в components/PlanCard.vue.
+// Не зависят от фреймворка, чтобы их можно было тестировать без Nuxt.
 import type { Plan } from '@minicloud/api-client';
 
 export function formatPrice(priceMonthly: number): string {

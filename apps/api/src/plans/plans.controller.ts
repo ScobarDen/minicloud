@@ -1,5 +1,5 @@
-// /api/v1/plans: public price list. The Nuxt site renders it server-side,
-// the panel shows it in the order form.
+// /api/v1/plans: публичный прайс-лист. Сайт на Nuxt рендерит его на сервере,
+// панель показывает в форме заказа.
 import { Controller, Get } from '@nestjs/common';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import type { Plan } from '@minicloud/contracts';

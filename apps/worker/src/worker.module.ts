@@ -1,5 +1,5 @@
-// Root module of the worker. No HTTP, no controllers: just a database
-// connection, a RabbitMQ connection and the command consumer.
+// Корневой модуль воркера. Ни HTTP, ни контроллеров: только подключение к базе,
+// подключение к RabbitMQ и consumer команд.
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { config } from './config';
@@ -16,11 +16,11 @@ import { RabbitService } from './rabbit/rabbit.service';
       type: 'mysql',
       ...config.db,
       entities: [ServerEntity, ServerEventEntity],
-      // The api owns the schema. The worker must never try to change it.
+      // Схемой владеет api. Воркер никогда не должен пытаться её менять.
       synchronize: false,
       timezone: 'Z',
-      // Same reasoning as apps/api/src/database/typeorm-options.ts: OK in a
-      // private sandbox network, use TLS in production.
+      // Та же логика, что в apps/api/src/database/typeorm-options.ts: допустимо
+      // в приватной sandbox-сети, в production используйте TLS.
       extra: { allowPublicKeyRetrieval: true },
     }),
     TypeOrmModule.forFeature([ServerEntity, ServerEventEntity]),

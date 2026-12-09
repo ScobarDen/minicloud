@@ -1,6 +1,6 @@
-// One flat ESLint config for the whole monorepo: `pnpm lint` from the root
-// checks every package. Framework-specific rules are scoped by file globs
-// (Vue rules only for *.vue, React hooks rules only for apps/support).
+// Единый flat-конфиг ESLint для всего монорепозитория: `pnpm lint` из корня
+// проверяет все пакеты. Правила под конкретный фреймворк ограничены glob-масками
+// файлов (правила Vue только для *.vue, правила React hooks только для apps/support).
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import vue from 'eslint-plugin-vue';
@@ -21,7 +21,7 @@ export default tseslint.config(
       parserOptions: { parser: tseslint.parser },
     },
     rules: {
-      // Nuxt pages (index.vue, register.vue) are single-word by convention.
+      // Страницы Nuxt (index.vue, register.vue) по соглашению называются одним словом.
       'vue/multi-word-component-names': 'off',
     },
   },

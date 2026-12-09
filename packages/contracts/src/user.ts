@@ -1,5 +1,5 @@
-// Public view of a user. passwordHash lives only in the api's UserEntity and
-// never crosses the wire, which is why it is absent here on purpose.
+// Публичное представление пользователя. passwordHash живёт только в UserEntity
+// api и никогда не передаётся по сети, поэтому здесь его намеренно нет.
 
 export const USER_ROLES = ['customer', 'support'] as const;
 export type UserRole = (typeof USER_ROLES)[number];

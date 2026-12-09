@@ -1,7 +1,7 @@
-// GET /api/health (no version in the path: infrastructure, not product API).
-// docker-compose.yml calls it in the api healthcheck; other services wait for
-// "healthy" before they start. 503 when MySQL or RabbitMQ is unreachable, so
-// an api that cannot do its job is not reported as ready.
+// GET /api/health (без версии в пути: это инфраструктура, а не продуктовый API).
+// docker-compose.yml дёргает его в healthcheck api; остальные сервисы перед
+// стартом ждут "healthy". 503, если MySQL или RabbitMQ недоступны, чтобы api,
+// который не может делать свою работу, не считался готовым.
 import { Controller, Get, Res, VERSION_NEUTRAL } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import type { HealthResponse } from '@minicloud/contracts';

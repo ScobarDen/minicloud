@@ -1,6 +1,6 @@
-// Unit tests for ServersService: repositories, DataSource and RabbitMQ are
-// mocks, so the tests pin down the business rules (idempotency, 202 flow,
-// state machine, visibility) without a database or a broker.
+// Unit-тесты ServersService: репозитории, DataSource и RabbitMQ замоканы,
+// поэтому тесты фиксируют бизнес-правила (идемпотентность, флоу с 202, машину
+// состояний, видимость) без базы и брокера.
 import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
@@ -30,7 +30,7 @@ function serverRow(overrides: Partial<ServerEntity> = {}): ServerEntity {
 
 describe('ServersService', () => {
   const serversRepo = { findOneBy: jest.fn(), findOneByOrFail: jest.fn(), findAndCount: jest.fn() };
-  // The transaction mock just runs the callback with a fake EntityManager.
+  // Мок транзакции просто вызывает колбэк с фейковым EntityManager.
   const manager = {
     create: jest.fn((_entity: unknown, data: object) => ({ ...data })),
     save: jest.fn(async (data: object) => ({ id: 's-new', createdAt: new Date(), ...data })),

@@ -1,12 +1,12 @@
-// Domain logic of the worker: what to do for each command type. Knows nothing
-// about RabbitMQ acks; it either finishes or throws, and ServerCommandConsumer
-// decides between ack, retry and dead-lettering.
+// Доменная логика воркера: что делать с каждым типом команды. Про ack в
+// RabbitMQ ничего не знает: либо завершается, либо бросает исключение, а
+// ServerCommandConsumer выбирает между ack, retry и отправкой в dead letter.
 //
-// Idempotency is the main idea here. RabbitMQ guarantees "at least once": a
-// command may arrive twice (redelivery after a crash, a retried publish).
-// Every step is therefore a compare-and-set on the current status: if the
-// server is no longer in the status the step expects, the step is skipped.
-// A duplicate "provision" for a running server does nothing.
+// Главная идея здесь — идемпотентность. RabbitMQ гарантирует "at least once":
+// команда может прийти дважды (redelivery после падения, повторная публикация).
+// Поэтому каждый шаг — compare-and-set по текущему статусу: если сервер уже не
+// в том статусе, которого ждёт шаг, шаг пропускается. Дубликат "provision"
+// для работающего сервера ничего не делает.
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
@@ -23,7 +23,7 @@ import { Simulator } from './simulator';
 
 const ACTOR = 'worker';
 
-/** For start/stop/delete: the status the api left the server in, and where the worker takes it. */
+/** Для start/stop/delete: статус, в котором api оставил сервер, и куда воркер его переводит. */
 const SIMPLE_STEPS: Record<
   Exclude<ServerCommandType, 'provision'>,
   { from: ServerStatus; to: ServerStatus }
@@ -58,7 +58,7 @@ export class ServerCommandHandler {
     await this.transition(server, step.to, step.to === 'deleted' ? { ip: null } : {});
   }
 
-  /** Called by the consumer when the last attempt failed. */
+  /** Вызывается консьюмером, когда последняя попытка не удалась. */
   async giveUp(command: ServerCommandMessage): Promise<void> {
     if (command.type !== 'provision') return;
     const server = await this.servers.findOneBy({ id: command.serverId });
@@ -66,17 +66,17 @@ export class ServerCommandHandler {
   }
 
   private async provision(server: ServerEntity): Promise<void> {
-    // 'pending' = first delivery; 'provisioning' = a retry after a failed
-    // attempt. Anything else (running, failed, deleting...) means the job is
-    // done or cancelled, so this delivery is a duplicate.
+    // 'pending' — первая доставка; 'provisioning' — retry после неудачной
+    // попытки. Всё остальное (running, failed, deleting...) значит, что работа
+    // сделана или отменена, так что эта доставка — дубликат.
     if (server.status === 'pending') {
       const claimed = await this.transition(server, 'provisioning');
-      if (!claimed) return; // another delivery claimed it a moment earlier
+      if (!claimed) return; // другая доставка захватила его чуть раньше
     } else if (server.status !== 'provisioning') {
       return this.skip({ type: 'provision' }, server);
     }
 
-    const ip = await this.simulator.provision(); // may throw -> retry
+    const ip = await this.simulator.provision(); // может бросить исключение -> retry
     await this.transition(server, 'running', { ip });
   }
 
@@ -85,9 +85,9 @@ export class ServerCommandHandler {
   }
 
   /**
-   * Changes the status only if it is still what we read (UPDATE ... WHERE
-   * status = :from), records the event in the same transaction and announces
-   * it. Returns false when someone else changed the status first.
+   * Меняет статус, только если он всё ещё тот, что был прочитан (UPDATE ...
+   * WHERE status = :from), записывает событие в той же транзакции и публикует
+   * его. Возвращает false, если кто-то другой изменил статус раньше.
    */
   private async transition(
     server: ServerEntity,

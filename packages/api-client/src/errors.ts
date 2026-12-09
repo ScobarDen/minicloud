@@ -1,6 +1,6 @@
-// The error every client method throws for a non-2xx response. It carries the
-// api's ApiError envelope, so UIs can show `message` or per-field `details`
-// without parsing anything themselves.
+// Ошибка, которую любой метод клиента бросает на ответ не из диапазона 2xx. Она несёт
+// конверт ApiError от api, поэтому UI может показать `message` или `details` по полям,
+// ничего не разбирая самостоятельно.
 import type { ApiError } from '@minicloud/contracts';
 
 export class ApiClientError extends Error {

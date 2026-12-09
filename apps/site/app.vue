@@ -1,6 +1,6 @@
 <!--
-  Root component of the site: header, page outlet, footer. Every route from
-  pages/ renders inside <NuxtPage />. Styles use only @minicloud/ui-tokens.
+  Корневой компонент сайта: шапка, область страницы, подвал. Каждый маршрут из
+  pages/ рендерится внутри <NuxtPage />. Стили используют только @minicloud/ui-tokens.
 -->
 <template>
   <div class="layout">

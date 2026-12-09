@@ -1,6 +1,6 @@
-// "Retry provisioning" button of ServerPage. Shown only for failed servers:
-// the api's state machine allows failed -> pending only, so offering it for
-// any other status would just produce a 409.
+// Кнопка "Retry provisioning" на ServerPage. Показывается только для серверов в
+// статусе failed: машина состояний api разрешает только failed -> pending, так что
+// для любого другого статуса она лишь привела бы к 409.
 import type { Server } from '@minicloud/api-client';
 
 interface Props {

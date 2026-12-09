@@ -1,5 +1,5 @@
-// Checks the two behaviours every frontend depends on: the token refresh
-// replay on 401 and turning an ApiError body into ApiClientError.
+// Проверяет два поведения, на которые опирается каждый фронтенд: обновление токена
+// с повтором запроса при 401 и превращение тела ApiError в ApiClientError.
 import { describe, expect, it, vi } from 'vitest';
 import { createApiClient } from './client';
 import { ApiClientError } from './errors';

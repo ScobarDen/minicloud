@@ -1,7 +1,7 @@
-// e2e tests over real HTTP (supertest) with the real global guards, pipes,
-// filter and versioning from configureApp(). Only the edges are faked:
-// services that need MySQL or RabbitMQ are replaced with mocks, so the tests
-// run anywhere without Docker.
+// e2e-тесты поверх настоящего HTTP (supertest) с настоящими глобальными
+// guard'ами, pipe'ами, фильтром и версионированием из configureApp().
+// Подделаны только края: сервисы, которым нужен MySQL или RabbitMQ, заменены
+// моками, поэтому тесты запускаются где угодно без Docker.
 import type { INestApplication } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule, JwtService } from '@nestjs/jwt';

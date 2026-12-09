@@ -1,5 +1,5 @@
-// /api/v1/users: currently just "who am I". The panel and support console call
-// it after login and on page reload to restore the session from the token.
+// /api/v1/users: пока только "кто я". Панель и консоль поддержки вызывают его
+// после входа и при перезагрузке страницы, чтобы восстановить сессию по токену.
 import { Controller, Get } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { JwtPayload, User } from '@minicloud/contracts';

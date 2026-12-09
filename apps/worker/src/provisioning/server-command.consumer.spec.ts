@@ -1,6 +1,6 @@
-// Tests the consumer and handler together against a mocked AMQP channel and an
-// in-memory "table". Key scenario: the same provision message delivered twice
-// must provision the server once and ack both deliveries.
+// Тестирует consumer и handler вместе на замоканном AMQP-канале и "таблице" в
+// памяти. Ключевой сценарий: одно и то же сообщение provision, доставленное
+// дважды, должно создать сервер один раз и получить ack на обе доставки.
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { ATTEMPT_HEADER, EXCHANGES, type ServerCommandMessage } from '@minicloud/contracts';
@@ -29,7 +29,7 @@ function message(command: Partial<ServerCommandMessage>, attempt?: number): Cons
 }
 
 describe('ServerCommandConsumer', () => {
-  // One row of the `servers` table, mutated by the fake UPDATE below.
+  // Одна строка таблицы `servers`, которую меняет фейковый UPDATE ниже.
   let row: { id: string; ownerId: string; status: string; ip: string | null };
   const events: unknown[] = [];
 
@@ -40,7 +40,7 @@ describe('ServerCommandConsumer', () => {
     operate: jest.fn(async () => undefined),
   };
   const manager = {
-    // Behaves like UPDATE ... WHERE id = ? AND status = ?: only matches the current status.
+    // Ведёт себя как UPDATE ... WHERE id = ? AND status = ?: совпадает только с текущим статусом.
     update: jest.fn(async (_e: unknown, where: { status: string }, patch: object) => {
       if (where.status !== row.status) return { affected: 0 };
       Object.assign(row, patch);

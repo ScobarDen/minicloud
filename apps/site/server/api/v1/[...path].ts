@@ -1,7 +1,7 @@
-// The only Nitro server route of the site: forwards /api/v1/** from the
-// browser to apps/api. Called by pages/register.vue via the api-client.
-// It is a pure proxy on purpose: all business rules live in the api, so the
-// storefront never becomes a second backend that could disagree with it.
+// Единственный серверный маршрут Nitro на сайте: пересылает /api/v1/** из
+// браузера в apps/api. Вызывается из pages/register.vue через api-client.
+// Это намеренно чистый прокси: все бизнес-правила живут в api, чтобы витрина
+// никогда не стала вторым бэкендом, который может с ним разойтись.
 export default defineEventHandler((event) => {
   const { apiInternalUrl } = useRuntimeConfig(event);
   const path = getRouterParam(event, 'path') ?? '';

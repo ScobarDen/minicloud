@@ -1,6 +1,6 @@
-// Entity -> contract mappers. Controllers never return entities directly:
-// entities carry relations, Date objects and (for users) a password hash.
-// Mapping here keeps the wire format exactly equal to @minicloud/contracts.
+// Мапперы сущность -> контракт. Контроллеры никогда не возвращают сущности
+// напрямую: в них есть связи, объекты Date и (у пользователей) хеш пароля.
+// Маппинг здесь держит формат на проводе в точности равным @minicloud/contracts.
 import type { Plan, Server, ServerEvent, User } from '@minicloud/contracts';
 import type { PlanEntity } from '../plans/entities/plan.entity';
 import type { ServerEventEntity } from '../servers/entities/server-event.entity';

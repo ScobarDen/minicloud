@@ -1,6 +1,6 @@
-// TypeORM mapping of the `servers` table, the heart of the domain. apps/worker
-// has its own slimmer ServerEntity over the same table: two services share the
-// database, but only the api owns its schema (migrations live here).
+// TypeORM-маппинг таблицы `servers`, сердца домена. У apps/worker есть свой,
+// более тонкий ServerEntity над той же таблицей: два сервиса делят базу, но
+// владеет её схемой только api (миграции живут здесь).
 import type { ServerStatus } from '@minicloud/contracts';
 import {
   Column,
@@ -21,8 +21,8 @@ export class ServerEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  // Both the raw FK column and the relation are mapped: ownerId is handy for
-  // cheap WHERE clauses, `owner` for joins when we need the e-mail.
+  // Замаплены и сырая FK-колонка, и связь: ownerId удобен для дешёвых условий
+  // WHERE, `owner` — для join, когда нужен e-mail.
   @Column({ name: 'owner_id', type: 'varchar', length: 36 })
   ownerId: string;
 
@@ -46,8 +46,8 @@ export class ServerEntity {
   @Column({ type: 'varchar', length: 45, nullable: true })
   ip: string | null;
 
-  // Unique together with owner_id (see migration): the database, not the
-  // code, guarantees that one Idempotency-Key creates at most one server.
+  // Уникален в паре с owner_id (см. миграцию): именно база, а не код,
+  // гарантирует, что один Idempotency-Key создаёт не больше одного сервера.
   @Column({ name: 'idempotency_key', type: 'varchar', length: 128, nullable: true })
   idempotencyKey: string | null;
 

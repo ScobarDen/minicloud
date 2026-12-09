@@ -1,6 +1,6 @@
-// Global module so ServersService, SupportService and HealthController can
-// inject RabbitService without importing this module everywhere. There is
-// exactly one connection per api process.
+// Глобальный модуль, чтобы ServersService, SupportService и HealthController
+// могли внедрять RabbitService, не импортируя этот модуль повсюду. На процесс
+// api приходится ровно одно подключение.
 import { Global, Module } from '@nestjs/common';
 import { RabbitService } from './rabbit.service';
 

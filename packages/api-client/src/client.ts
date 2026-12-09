@@ -1,8 +1,8 @@
-// createApiClient() is the only way the three frontends talk to apps/api.
-// Pinia stores (panel), TanStack Query hooks (support) and Nuxt useAsyncData
-// (site) all call these methods, so URLs, headers and error handling are
-// written once. Types come from @minicloud/contracts: if the api changes a
-// shape, every frontend stops compiling instead of breaking at runtime.
+// createApiClient() — единственный способ, которым три фронтенда общаются с apps/api.
+// Pinia stores (panel), хуки TanStack Query (support) и Nuxt useAsyncData (site)
+// вызывают эти методы, поэтому URL, заголовки и обработка ошибок написаны один раз.
+// Типы берутся из @minicloud/contracts: если api меняет структуру, каждый фронтенд
+// перестаёт компилироваться, а не ломается в runtime.
 import {
   API_PREFIX,
   IDEMPOTENCY_KEY_HEADER,
@@ -23,13 +23,14 @@ import {
 import { ApiClientError } from './errors';
 
 export interface ApiClientOptions {
-  /** Origin of the api. '' means "same origin": the dev proxy or nginx forwards /api. */
+  /** Origin api. '' означает "тот же origin": /api перенаправляет dev-прокси или nginx. */
   baseUrl?: string;
-  /** Called before every request; return null for anonymous calls. */
+  /** Вызывается перед каждым запросом; для анонимных вызовов верните null. */
   getAccessToken?: () => string | null;
   /**
-   * Called once when a request gets 401. Return a fresh access token to retry
-   * the request, or null to give up (the UI then sends the user to login).
+   * Вызывается один раз, когда запрос получает 401. Верните свежий access-токен,
+   * чтобы повторить запрос, или null, чтобы сдаться (тогда UI отправит пользователя
+   * на вход).
    */
   refreshAccessToken?: () => Promise<string | null>;
   fetch?: typeof fetch;
@@ -75,8 +76,8 @@ export function createApiClient(options: ApiClientOptions = {}) {
   async function request<T>(method: string, path: string, opts: RequestOptions = {}): Promise<T> {
     let response = await send(method, path, opts, options.getAccessToken?.() ?? null);
 
-    // Access tokens are short-lived on purpose. Instead of making every screen
-    // handle expiry, the client refreshes once and replays the same request.
+    // Access-токены намеренно живут недолго. Вместо того чтобы заставлять каждый экран
+    // обрабатывать истечение, клиент один раз обновляет токен и повторяет тот же запрос.
     if (response.status === 401 && options.refreshAccessToken) {
       const fresh = await options.refreshAccessToken();
       if (fresh) response = await send(method, path, opts, fresh);
@@ -123,9 +124,9 @@ export function createApiClient(options: ApiClientOptions = {}) {
       stop: (id: string) => request<Server>('POST', `/servers/${id}/stop`),
       remove: (id: string) => request<Server>('DELETE', `/servers/${id}`),
       /**
-       * URL for EventSource. The browser's EventSource cannot set headers, so
-       * the token goes into the query string; the api's guard accepts it there
-       * only for this one route.
+       * URL для EventSource. Браузерный EventSource не умеет задавать заголовки,
+       * поэтому токен передаётся в query string; guard api принимает его там
+       * только для этого одного маршрута.
        */
       streamUrl: (accessToken: string) =>
         `${baseUrl}${API_PREFIX}/servers/stream${toQueryString({ access_token: accessToken })}`,

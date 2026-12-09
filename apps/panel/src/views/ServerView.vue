@@ -1,7 +1,7 @@
 <!--
-  One server: details and its ServerEvent history (who moved it from which
-  status to which). When an SSE event for this server arrives, the store's
-  lastEvent changes and the page reloads its data, so the history grows live.
+  Один сервер: подробности и история ServerEvent (кто и из какого статуса в
+  какой его перевёл). Когда приходит SSE-событие для этого сервера, lastEvent в
+  store меняется и страница перезагружает данные, так что история растёт вживую.
 -->
 <script setup lang="ts">
 import type { Server, ServerEvent } from '@minicloud/api-client';

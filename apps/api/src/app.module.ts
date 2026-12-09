@@ -1,7 +1,7 @@
-// Root module of the api: wires the database connection, RabbitMQ and every
-// feature module, and installs the two global guards. Order of APP_GUARD
-// providers is the order Nest runs them: first "who are you" (JWT), then
-// "are you allowed" (roles).
+// Корневой модуль api: подключает базу, RabbitMQ и все фичемодули и ставит
+// два глобальных guard'а. Порядок провайдеров APP_GUARD — это порядок, в
+// котором их запускает Nest: сначала "кто ты" (JWT), потом "можно ли тебе"
+// (роли).
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';

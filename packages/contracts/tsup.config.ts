@@ -1,6 +1,6 @@
-// Build config for @minicloud/contracts. The package is emitted twice:
-// ESM for the Vite/Nuxt frontends and CommonJS for the NestJS apps (Nest and
-// Jest run on CommonJS). The package.json "exports" map picks the right file.
+// Конфиг сборки @minicloud/contracts. Пакет собирается дважды: ESM для
+// фронтендов на Vite/Nuxt и CommonJS для приложений на NestJS (Nest и Jest
+// работают на CommonJS). Нужный файл выбирает карта "exports" в package.json.
 import { defineConfig } from 'tsup';
 
 export default defineConfig({

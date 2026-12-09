@@ -1,6 +1,6 @@
-// /servers/:id: one server with its full ServerEvent history (who moved it
-// from which status to which, and when) and the "retry provisioning" action
-// for failed servers (POST /api/v1/support/servers/:id/retry).
+// /servers/:id: один сервер с полной историей ServerEvent (кто, из какого
+// статуса в какой и когда его перевёл) и действием "retry provisioning"
+// для серверов в статусе failed (POST /api/v1/support/servers/:id/retry).
 import { SETTLED_STATUSES } from '@minicloud/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
@@ -13,12 +13,12 @@ export function ServerPage() {
   const queryClient = useQueryClient();
 
   const server = useQuery({
-    // Keys are hierarchical: ['server', id] is a prefix of ['server', id, 'events'],
-    // so invalidating ['server', id] refreshes both queries at once.
+    // Ключи иерархические: ['server', id] — префикс ['server', id, 'events'],
+    // поэтому инвалидация ['server', id] обновляет обе queries сразу.
     queryKey: ['server', id],
     queryFn: () => api.servers.get(id),
-    // The console has no SSE: while the worker is busy (pending, provisioning,
-    // ...) poll every 3 s, stop once the status settles.
+    // В консоли нет SSE: пока worker занят (pending, provisioning, ...),
+    // опрашиваем каждые 3 с и прекращаем, когда статус устоится.
     refetchInterval: (query) => {
       const status = query.state.data?.status;
       return status && SETTLED_STATUSES.includes(status) ? false : 3000;
@@ -32,8 +32,8 @@ export function ServerPage() {
 
   const retry = useMutation({
     mutationFn: () => api.support.retry(id),
-    // After a mutation we do not patch the cache by hand: we mark what changed
-    // as stale and let the queries refetch the truth from the api.
+    // После mutation кэш не патчится вручную: изменившееся помечается как stale,
+    // и queries заново получают актуальные данные из api.
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: ['server', id] }),

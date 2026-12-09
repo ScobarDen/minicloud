@@ -1,6 +1,6 @@
-// /api/v1/servers: everything a customer does with servers, plus the SSE
-// stream of live status updates. Support users hit the same routes and see
-// all servers (ServersService decides visibility by role).
+// /api/v1/servers: всё, что клиент делает с серверами, плюс SSE-стрим живых
+// обновлений статуса. Пользователи поддержки ходят в те же маршруты и видят
+// все серверы (видимость по роли решает ServersService).
 import {
   BadRequestException,
   Body,
@@ -43,10 +43,10 @@ export class ServersController {
   ) {}
 
   /**
-   * Server-Sent Events: one long HTTP response, the server writes a
-   * `data: {...}` line per status change. Simpler than WebSockets because the
-   * traffic is one-way and EventSource reconnects by itself.
-   * Declared before `:id` routes so "stream" is never parsed as an id.
+   * Server-Sent Events: один длинный HTTP-ответ, сервер пишет по строке
+   * `data: {...}` на каждую смену статуса. Проще WebSockets, потому что трафик
+   * односторонний, а EventSource переподключается сам.
+   * Объявлен до маршрутов с `:id`, чтобы "stream" никогда не разбирался как id.
    */
   @Sse('stream')
   @AllowQueryToken()
@@ -65,9 +65,9 @@ export class ServersController {
   }
 
   /**
-   * 202 Accepted, not 201 Created: the request is accepted and the server row
-   * exists, but the server itself is not ready. The client follows progress
-   * via SSE or by polling GET /servers/:id.
+   * 202 Accepted, а не 201 Created: запрос принят и строка сервера существует,
+   * но сам сервер ещё не готов. Клиент следит за прогрессом через SSE или
+   * опрашивая GET /servers/:id.
    */
   @Post()
   @HttpCode(HttpStatus.ACCEPTED)

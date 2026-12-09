@@ -1,6 +1,6 @@
-// Request and response DTOs of /servers. Requests are validated by
-// class-validator; response classes exist so Swagger can describe the payloads
-// (the swagger CLI plugin turns property types into schema).
+// DTO запросов и ответов /servers. Запросы валидирует class-validator; классы
+// ответов нужны, чтобы Swagger мог описать payload (CLI-плагин swagger
+// превращает типы свойств в схему).
 import {
   SERVER_STATUSES,
   type CreateServerRequest,
@@ -13,7 +13,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { IsString, Matches, MaxLength } from 'class-validator';
 
 export class CreateServerDto implements CreateServerRequest {
-  /** Lowercase letters, digits and dashes, like a hostname. @example web-1 */
+  /** Строчные буквы, цифры и дефисы, как в имени хоста. @example web-1 */
   @Matches(/^[a-z0-9][a-z0-9-]{2,31}$/, {
     message: 'name must be 3-32 chars: lowercase letters, digits, dashes',
   })

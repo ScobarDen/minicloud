@@ -1,7 +1,7 @@
 <!--
-  Sign-up page. The form submits from the browser through the api-client to
-  /api/v1/auth/register on this Nuxt server, which proxies it to apps/api.
-  After success the user logs in in the panel (apps/panel).
+  Страница регистрации. Форма отправляется из браузера через api-client на
+  /api/v1/auth/register этого Nuxt-сервера, который проксирует запрос в apps/api.
+  После успеха пользователь входит в панель (apps/panel).
 -->
 <script setup lang="ts">
 import { ApiClientError } from '@minicloud/api-client';
@@ -24,8 +24,8 @@ useSeoMeta({
 
 async function submit() {
   errors.value = [];
-  // Quick checks for instant feedback; the api validates again and is the
-  // source of truth (its 400 details are shown below as well).
+  // Быстрые проверки для мгновенной обратной связи; api валидирует повторно и
+  // является источником истины (детали его 400 тоже показываются ниже).
   if (form.password.length < 8) errors.value.push('Password must be at least 8 characters');
   if (form.password !== form.confirm) errors.value.push('Passwords do not match');
   if (errors.value.length) return;

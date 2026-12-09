@@ -1,6 +1,6 @@
-// Plan is a tariff from the public price list (apps/site shows them, apps/panel
-// lets you order one). The api serves plans from MySQL; this file only fixes
-// the shape every client agrees on.
+// Plan — тариф из публичного прайс-листа (apps/site показывает тарифы, apps/panel
+// позволяет заказать один из них). api отдаёт тарифы из MySQL; этот файл лишь
+// фиксирует структуру, о которой договорились все клиенты.
 
 export interface Plan {
   id: string;
@@ -8,6 +8,6 @@ export interface Plan {
   cpu: number;
   ramGb: number;
   diskGb: number;
-  /** Price in whole currency units per month; kept as a number for simplicity. */
+  /** Цена в целых денежных единицах за месяц; для простоты хранится числом. */
   priceMonthly: number;
 }

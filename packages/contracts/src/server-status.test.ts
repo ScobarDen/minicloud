@@ -1,5 +1,5 @@
-// Guards the state machine against accidental edits: every transition the
-// domain promises must stay allowed, and dead ends must stay dead.
+// Защищает конечный автомат от случайных правок: каждый переход, обещанный
+// доменом, должен оставаться разрешённым, а тупики — оставаться тупиками.
 import { describe, expect, it } from 'vitest';
 import { SERVER_STATUSES, assertTransition, canTransition } from './server-status';
 

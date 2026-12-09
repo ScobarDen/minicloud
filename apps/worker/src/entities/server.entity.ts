@@ -1,7 +1,7 @@
-// The worker's own mapping of the `servers` table. It is deliberately smaller
-// than the api's ServerEntity: the worker reads and changes only status and
-// ip. The schema itself belongs to the api (migrations live in apps/api);
-// this entity must just stay compatible with it.
+// Собственный маппинг таблицы `servers` на стороне воркера. Он намеренно меньше,
+// чем ServerEntity в api: воркер читает и меняет только status и ip. Сама схема
+// принадлежит api (миграции лежат в apps/api); эта сущность должна лишь
+// оставаться с ней совместимой.
 import type { ServerStatus } from '@minicloud/contracts';
 import { Column, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
 

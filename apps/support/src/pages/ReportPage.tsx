@@ -1,6 +1,6 @@
-// /report: number of servers per plan and status
-// (GET /api/v1/support/reports/status-summary, a GROUP BY built with TypeORM's
-// QueryBuilder in apps/api/src/support/support.service.ts).
+// /report: количество серверов по тарифам и статусам
+// (GET /api/v1/support/reports/status-summary, GROUP BY, построенный через
+// QueryBuilder из TypeORM в apps/api/src/support/support.service.ts).
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api';
 import { StatusBadge } from '../components/StatusBadge';

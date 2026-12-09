@@ -1,6 +1,6 @@
-// Queries for the support console (apps/support). This is where the
-// QueryBuilder shows up: searches across a join and an aggregate report are
-// awkward with find() options but natural in SQL-like builder code.
+// Запросы для консоли поддержки (apps/support). Здесь появляется QueryBuilder:
+// поиск через join и агрегатный отчёт неудобно выражать опциями find(), зато
+// естественно — в SQL-подобном коде билдера.
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { StatusSummaryRow } from '@minicloud/contracts';
@@ -16,16 +16,16 @@ export class SupportService {
   searchServers(query: ServerSearchDto): Promise<[ServerEntity[], number]> {
     const qb = this.servers
       .createQueryBuilder('server')
-      // innerJoin (not ...AndSelect): we filter by owner e-mail but do not
-      // need the owner columns in the result.
+      // innerJoin (а не ...AndSelect): фильтруем по e-mail владельца, но
+      // колонки владельца в результате не нужны.
       .innerJoin('server.owner', 'owner')
       .orderBy('server.createdAt', 'DESC')
       .skip(skipOf(query))
       .take(query.limit);
 
     if (query.q) {
-      // Named parameters (:q) are escaped by the driver: never concatenate
-      // user input into the SQL string.
+      // Именованные параметры (:q) экранирует драйвер: никогда не склеивайте
+      // пользовательский ввод со строкой SQL.
       qb.andWhere('(server.name LIKE :q OR server.id = :exact OR owner.email LIKE :q)', {
         q: `%${query.q}%`,
         exact: query.q,
@@ -37,7 +37,7 @@ export class SupportService {
     return qb.getManyAndCount();
   }
 
-  /** Report: how many servers of each plan sit in each status. */
+  /** Отчёт: сколько серверов каждого тарифа находится в каждом статусе. */
   async statusSummary(): Promise<StatusSummaryRow[]> {
     const rows = await this.servers
       .createQueryBuilder('server')
@@ -58,7 +58,7 @@ export class SupportService {
         count: string;
       }>();
 
-    // getRawMany returns raw driver values: COUNT(*) arrives as a string.
+    // getRawMany возвращает сырые значения драйвера: COUNT(*) приходит строкой.
     return rows.map((row) => ({ ...row, count: Number(row.count) }));
   }
 }

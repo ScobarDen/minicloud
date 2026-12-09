@@ -1,7 +1,8 @@
 <!--
-  Root component: header (nav, language switcher, logout) and <RouterView>.
-  It also owns the SSE connection lifetime: open while logged in, closed on
-  logout, so whichever view is shown gets live updates through the store.
+  Корневой компонент: шапка (навигация, переключатель языка, выход) и <RouterView>.
+  Он же управляет временем жизни SSE-соединения: оно открыто, пока пользователь
+  залогинен, и закрывается при выходе, поэтому любой показанный view получает
+  живые обновления через store.
 -->
 <script setup lang="ts">
 import { watch } from 'vue';

@@ -1,7 +1,7 @@
-# Build context for every Dockerfile is the repo root (they need pnpm-lock.yaml
-# and the shared packages). Everything listed here is never sent to the Docker
-# daemon: local node_modules would be the wrong OS build anyway, and build
-# outputs are recreated inside the image.
+# Контекст сборки для каждого Dockerfile — корень репозитория (им нужны
+# pnpm-lock.yaml и общие пакеты). Всё перечисленное здесь никогда не отправляется
+# демону Docker: локальные node_modules всё равно собраны под другую ОС, а
+# результаты сборки создаются заново внутри образа.
 **/node_modules
 **/dist
 **/.output

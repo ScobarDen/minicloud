@@ -1,6 +1,6 @@
-// Server and ServerEvent as the api returns them, plus the request bodies for
-// ordering a server. The api's DTO classes `implements` these interfaces, so a
-// drift between backend and frontends becomes a compile error.
+// Server и ServerEvent в том виде, в каком их возвращает api, плюс тела запросов
+// для заказа сервера. DTO-классы api `implements` эти интерфейсы, поэтому
+// расхождение между бэкендом и фронтендами превращается в ошибку компиляции.
 import type { ServerStatus } from './server-status';
 
 export interface Server {
@@ -13,13 +13,13 @@ export interface Server {
   createdAt: string;
 }
 
-/** One row of the status history: who moved the server from where to where. */
+/** Одна строка истории статусов: кто перевёл сервер из какого статуса в какой. */
 export interface ServerEvent {
   id: string;
   serverId: string;
   fromStatus: ServerStatus | null;
   toStatus: ServerStatus;
-  /** "user:<id>" for people, "worker" for the background worker. */
+  /** "user:<id>" для людей, "worker" для фонового worker. */
   actor: string;
   createdAt: string;
 }
@@ -29,5 +29,8 @@ export interface CreateServerRequest {
   planId: string;
 }
 
-/** Header the client sends with POST /servers so a retried request does not order twice. */
+/**
+ * Заголовок, который клиент шлёт с POST /servers, чтобы повторный запрос не создал
+ * второй заказ.
+ */
 export const IDEMPOTENCY_KEY_HEADER = 'Idempotency-Key';

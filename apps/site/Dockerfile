@@ -1,63 +1,63 @@
 # syntax=docker/dockerfile:1.7
-# Image of apps/site, the Nuxt 3 SSR storefront. Build context is the repo
-# root: `docker build -f apps/site/Dockerfile .`
-# Multi-stage for the same reason as apps/api/Dockerfile: the toolchain stays
-# in the build stages, the runtime image holds only the compiled server.
+# Образ apps/site — SSR-витрины на Nuxt 3. Контекст сборки — корень
+# репозитория: `docker build -f apps/site/Dockerfile .`
+# Multi-stage по той же причине, что и в apps/api/Dockerfile: toolchain остаётся
+# в стадиях сборки, а runtime-образ содержит только скомпилированный сервер.
 
-# One place to bump Node for every stage.
+# Единственное место, где меняется версия Node для всех стадий.
 ARG NODE_VERSION=22-alpine
 
-# ---- base: Node + the exact pnpm version from package.json "packageManager"
+# ---- base: Node + точная версия pnpm из поля "packageManager" в package.json
 FROM node:${NODE_VERSION} AS base
-# Where pnpm keeps its content-addressable store; a cache mount targets it below.
+# Здесь pnpm хранит content-addressable store; ниже на него нацелен cache mount.
 ENV PNPM_HOME=/pnpm \
     npm_config_store_dir=/pnpm/store \
     COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-# Puts the pnpm binary installed by corepack on PATH.
+# Добавляет в PATH бинарник pnpm, установленный corepack.
 ENV PATH=$PNPM_HOME:$PATH
-# corepack ships with Node and installs the pinned pnpm, no global npm install.
+# corepack входит в Node и ставит закреплённую версию pnpm без глобального npm install.
 RUN corepack enable && corepack prepare pnpm@9.15.9 --activate
-# All workspace files live under /repo inside the build stages.
+# В стадиях сборки все файлы workspace лежат в /repo.
 WORKDIR /repo
 
-# ---- deps: download every package listed in the lockfile
+# ---- deps: скачивание всех пакетов, перечисленных в lockfile
 FROM base AS deps
-# Only manifests: this slow layer is rebuilt only when dependencies change.
+# Только манифесты: этот медленный слой пересобирается лишь при изменении зависимостей.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-# Fill the pnpm store from the lockfile alone; the cache mount keeps it between builds.
+# Заполнение store pnpm только по lockfile; cache mount сохраняет его между сборками.
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm fetch
 
-# ---- build: install from the store and compile
+# ---- build: установка из store и компиляция
 FROM deps AS build
-# Now the sources (filtered by the root .dockerignore).
+# Теперь исходники (отфильтрованные корневым .dockerignore).
 COPY . .
-# Offline install of the site and the workspace packages it depends on.
+# Офлайн-установка site и пакетов workspace, от которых он зависит.
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --offline --frozen-lockfile --filter "@minicloud/site..."
-# Builds contracts and api-client first, then `nuxt build` into apps/site/.output.
+# Сначала собираются contracts и api-client, затем `nuxt build` в apps/site/.output.
 RUN pnpm --filter "@minicloud/site..." build
 
-# ---- dev: used by docker-compose.dev.yml (target: dev) for hot reload;
-# sources are bind-mounted over the app folder at runtime.
+# ---- dev: используется docker-compose.dev.yml (target: dev) для hot reload;
+# во время работы исходники подключаются через bind mount поверх папки приложения.
 FROM build AS dev
-# Nuxt dev server must listen on all interfaces to be reachable from the host.
+# Dev-сервер Nuxt должен слушать все интерфейсы, чтобы быть доступным с хоста.
 CMD ["pnpm", "--filter", "@minicloud/site", "dev", "--host", "0.0.0.0"]
 
-# ---- runtime: the small production image
+# ---- runtime: компактный production-образ
 FROM node:${NODE_VERSION} AS runtime
-# Production mode for Nitro; HOST/PORT tell the Nitro server where to listen.
+# Production-режим для Nitro; HOST/PORT задают, где слушает сервер Nitro.
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=3000
-# The app lives in /app in the final image.
+# В итоговом образе приложение лежит в /app.
 WORKDIR /app
-# Only .output: Nitro bundles the server and copies the few runtime deps it
-# needs into .output/server/node_modules, so no pnpm install and no
-# workspace node_modules are needed here. Owned by the unprivileged user.
+# Только .output: Nitro собирает сервер в бандл и копирует немногие нужные ему
+# runtime-зависимости в .output/server/node_modules, поэтому здесь не нужны ни
+# pnpm install, ни node_modules workspace. Владелец — непривилегированный пользователь.
 COPY --from=build --chown=node:node /repo/apps/site/.output ./.output
-# Never run as root.
+# Никогда не запускать от root.
 USER node
-# Documents the port the Nitro server listens on (compose maps it to 3001).
+# Документирует порт, который слушает сервер Nitro (compose пробрасывает его на 3001).
 EXPOSE 3000
-# Start the self-contained Nitro server.
+# Запуск самодостаточного сервера Nitro.
 CMD ["node", ".output/server/index.mjs"]

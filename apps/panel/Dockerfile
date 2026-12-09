@@ -1,50 +1,50 @@
 # syntax=docker/dockerfile:1.7
-# Image of apps/panel (Vue SPA). Build context is the repo root:
+# Образ apps/panel (Vue SPA). Контекст сборки — корень репозитория:
 # `docker build -f apps/panel/Dockerfile .`
-# Multi-stage: Node and pnpm are needed only to build static files; the final
-# image is plain nginx with HTML/JS/CSS and no Node at all.
+# Multi-stage: Node и pnpm нужны только для сборки статики; итоговый образ —
+# обычный nginx с HTML/JS/CSS и вообще без Node.
 
-# One place to bump Node for the build stages.
+# Единственное место, где меняется версия Node для стадий сборки.
 ARG NODE_VERSION=22-alpine
 
-# ---- base: Node + the exact pnpm version from package.json "packageManager"
+# ---- base: Node + точная версия pnpm из поля "packageManager" в package.json
 FROM node:${NODE_VERSION} AS base
-# Where pnpm keeps its content-addressable store; a cache mount targets it below.
+# Здесь pnpm хранит content-addressable store; ниже на него нацелен cache mount.
 ENV PNPM_HOME=/pnpm \
     npm_config_store_dir=/pnpm/store \
     COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 ENV PATH=$PNPM_HOME:$PATH
-# corepack ships with Node and installs the pinned pnpm.
+# corepack входит в Node и ставит закреплённую версию pnpm.
 RUN corepack enable && corepack prepare pnpm@9.15.9 --activate
 WORKDIR /repo
 
-# ---- deps: download every package listed in the lockfile
+# ---- deps: скачивание всех пакетов, перечисленных в lockfile
 FROM base AS deps
-# Only lockfile and workspace manifest, so this slow layer is reused until
-# dependencies change.
+# Только lockfile и манифест workspace, поэтому этот медленный слой
+# переиспользуется, пока не изменятся зависимости.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-# Fill the pnpm store from the lockfile; the cache mount survives between builds.
+# Заполнение store pnpm по lockfile; cache mount сохраняется между сборками.
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm fetch
 
-# ---- build: install from the store and compile
+# ---- build: установка из store и компиляция
 FROM deps AS build
 COPY . .
-# Offline install of the panel and the workspace packages it depends on.
+# Офлайн-установка panel и пакетов workspace, от которых она зависит.
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --offline --frozen-lockfile --filter "@minicloud/panel..."
-# Builds contracts and api-client first, then `vite build` of the panel into apps/panel/dist.
+# Сначала собираются contracts и api-client, затем `vite build` панели в apps/panel/dist.
 RUN pnpm --filter "@minicloud/panel..." build
 
-# ---- dev: used by docker-compose.dev.yml (target: dev); Vite dev server with
-# hot reload, sources bind-mounted over /repo/apps/panel/src.
+# ---- dev: используется docker-compose.dev.yml (target: dev); dev-сервер Vite с
+# hot reload, исходники подключены через bind mount поверх /repo/apps/panel/src.
 FROM build AS dev
 CMD ["pnpm", "--filter", "@minicloud/panel", "dev"]
 
-# ---- runtime: static files behind nginx
-# The unprivileged variant runs nginx as a non-root user and listens on 8080.
+# ---- runtime: статика за nginx
+# Вариант unprivileged запускает nginx от не-root пользователя и слушает 8080.
 FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime
-# SPA fallback + /api proxy with SSE-friendly settings.
+# SPA fallback + прокси /api с настройками, подходящими для SSE.
 COPY apps/panel/nginx.conf /etc/nginx/conf.d/default.conf
-# Only the build output reaches the final image.
+# В итоговый образ попадает только результат сборки.
 COPY --from=build /repo/apps/panel/dist /usr/share/nginx/html
 EXPOSE 8080

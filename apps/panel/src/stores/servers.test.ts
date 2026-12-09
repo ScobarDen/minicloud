@@ -1,5 +1,5 @@
-// The SSE handler is the piece that keeps the list live; this pins down that
-// a status event patches the matching server and is remembered as lastEvent.
+// Обработчик SSE держит список в актуальном состоянии; тест фиксирует, что
+// событие статуса обновляет соответствующий сервер и запоминается как lastEvent.
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useServersStore } from './servers';

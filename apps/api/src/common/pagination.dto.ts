@@ -1,6 +1,6 @@
-// Query DTO for page/limit pagination, reused by every list endpoint. Why
-// page/limit and not a cursor: see docs/adr/0005-api-versioning-and-pagination.md.
-// @Type converts the query string "2" into the number 2 before validation.
+// DTO query-параметров для пагинации page/limit, общий для всех эндпоинтов-списков.
+// Почему page/limit, а не курсор: см. docs/adr/0005-api-versioning-and-pagination.md.
+// @Type превращает строку "2" из query в число 2 до валидации.
 import type { PageQuery } from '@minicloud/contracts';
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, Max, Min } from 'class-validator';
@@ -12,7 +12,7 @@ export class PageQueryDto implements PageQuery {
   @Min(1)
   page: number = 1;
 
-  /** Capped at 100 so one request cannot pull the whole table. */
+  /** Не больше 100, чтобы один запрос не мог вытянуть всю таблицу. */
   @IsOptional()
   @Type(() => Number)
   @IsInt()

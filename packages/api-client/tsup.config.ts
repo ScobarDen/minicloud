@@ -1,5 +1,5 @@
-// Same dual ESM/CJS build as @minicloud/contracts. contracts stays external:
-// it is a dependency, not something to inline into this bundle.
+// Та же двойная сборка ESM/CJS, что и у @minicloud/contracts. contracts остаётся
+// external: это зависимость, а не то, что нужно встраивать в этот бандл.
 import { defineConfig } from 'tsup';
 
 export default defineConfig({

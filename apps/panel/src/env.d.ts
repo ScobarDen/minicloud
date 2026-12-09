@@ -1,11 +1,11 @@
-// Ambient types of the panel: Vite's import.meta/asset types and the custom
-// route meta flag the router guard in router.ts reads.
+// Глобальные типы панели: типы import.meta и ассетов от Vite, а также
+// собственный флаг meta маршрута, который читает guard роутера в router.ts.
 /// <reference types="vite/client" />
 import 'vue-router';
 
 declare module 'vue-router' {
   interface RouteMeta {
-    /** Route is reachable without logging in. */
+    /** Маршрут доступен без входа в систему. */
     public?: boolean;
   }
 }

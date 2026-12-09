@@ -1,5 +1,5 @@
-// Servers feature module. Exports ServersService because the support module
-// reuses its transition logic for the "retry" button.
+// Фичемодуль серверов. Экспортирует ServersService, потому что модуль
+// поддержки переиспользует его логику переходов для кнопки "retry".
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { PlansModule } from '../plans/plans.module';

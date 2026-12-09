@@ -1,5 +1,5 @@
-// Unit tests for AuthService with UsersService mocked: no database, real
-// bcrypt and real JwtService, so token contents are checked for real.
+// Unit-тесты AuthService с замоканным UsersService: без базы, но с настоящими
+// bcrypt и JwtService, так что содержимое токенов проверяется по-честному.
 import { UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';

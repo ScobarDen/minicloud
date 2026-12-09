@@ -1,7 +1,7 @@
 /// <reference types="vitest/config" />
-// Vite (dev server + build) and Vitest config of the customer panel.
-// In dev the browser talks only to Vite on :8081; Vite proxies /api to the
-// NestJS api, so requests are same-origin exactly like behind nginx in Docker.
+// Конфигурация Vite (dev-сервер + сборка) и Vitest для клиентской панели.
+// В dev браузер общается только с Vite на :8081; Vite проксирует /api в NestJS
+// api, поэтому запросы идут в тот же origin, точно как за nginx в Docker.
 import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'vite';
 
@@ -9,13 +9,13 @@ export default defineConfig({
   plugins: [vue()],
   server: {
     port: 8081,
-    // Listen on 0.0.0.0 so the dev server is reachable from outside a container.
+    // Слушаем 0.0.0.0, чтобы dev-сервер был доступен снаружи контейнера.
     host: true,
-    // Bind mounts from Windows/macOS do not deliver file events into Docker;
-    // docker-compose.dev.yml turns polling on.
+    // Bind mounts из Windows/macOS не доставляют события файловой системы в
+    // Docker; docker-compose.dev.yml включает polling.
     watch: { usePolling: process.env.VITE_USE_POLLING === 'true' },
     proxy: {
-      // SSE (/api/v1/servers/stream) streams through this proxy as well.
+      // SSE (/api/v1/servers/stream) тоже идёт через этот прокси.
       '/api': {
         target: process.env.API_PROXY_TARGET ?? 'http://localhost:3000',
         changeOrigin: true,

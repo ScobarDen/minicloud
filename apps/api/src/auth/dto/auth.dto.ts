@@ -1,6 +1,6 @@
-// Request bodies of /auth endpoints. The classes implement the contract
-// interfaces (so they cannot drift from what frontends send) and add
-// class-validator rules that the global ValidationPipe enforces.
+// Тела запросов эндпоинтов /auth. Классы реализуют интерфейсы контракта (и
+// поэтому не могут разойтись с тем, что шлют фронтенды) и добавляют правила
+// class-validator, которые применяет глобальный ValidationPipe.
 import type { Credentials, RefreshRequest } from '@minicloud/contracts';
 import { IsEmail, IsJWT, IsString, MaxLength, MinLength } from 'class-validator';
 
@@ -13,7 +13,7 @@ export class CredentialsDto implements Credentials {
   /** @example password123 */
   @IsString()
   @MinLength(8)
-  @MaxLength(72) // bcrypt ignores everything after 72 bytes
+  @MaxLength(72) // bcrypt игнорирует всё после 72 байт
   password: string;
 }
 

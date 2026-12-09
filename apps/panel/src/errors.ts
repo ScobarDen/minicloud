@@ -1,5 +1,6 @@
-// Turns anything a view catches into one readable line. ApiClientError carries
-// the api's error envelope; for 400 its `details` list says which field failed.
+// Превращает всё, что перехватил view, в одну читаемую строку. ApiClientError
+// содержит конверт ошибки api; для 400 список `details` указывает, какое поле
+// не прошло проверку.
 import { ApiClientError } from '@minicloud/api-client';
 
 export function errorMessage(error: unknown): string {

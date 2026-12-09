@@ -1,6 +1,6 @@
-// Jest config for worker unit tests (*.spec.ts next to the code). ts-jest
-// compiles TypeScript on the fly with the same tsconfig as the build, so
-// decorators and metadata behave exactly like in `nest build`.
+// Конфиг Jest для unit-тестов воркера (*.spec.ts рядом с кодом). ts-jest
+// компилирует TypeScript на лету с тем же tsconfig, что и сборка, поэтому
+// декораторы и метаданные ведут себя ровно так же, как в `nest build`.
 /** @type {import('jest').Config} */
 module.exports = {
   rootDir: 'src',

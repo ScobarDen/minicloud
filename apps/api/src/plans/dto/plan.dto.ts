@@ -1,6 +1,6 @@
-// Response DTO for Swagger: the @nestjs/swagger CLI plugin (nest-cli.json)
-// reads these property types at build time and documents them in /api/docs,
-// so no @ApiProperty boilerplate is needed for plain fields.
+// DTO ответа для Swagger: CLI-плагин @nestjs/swagger (nest-cli.json) читает
+// типы этих свойств при сборке и документирует их в /api/docs, поэтому для
+// простых полей не нужен бойлерплейт с @ApiProperty.
 import type { Plan } from '@minicloud/contracts';
 
 export class PlanDto implements Plan {

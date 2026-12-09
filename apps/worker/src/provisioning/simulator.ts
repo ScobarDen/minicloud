@@ -1,6 +1,6 @@
-// Fake hypervisor: instead of creating a VM it waits a random time and
-// sometimes fails, which is enough to exercise retries, the DLQ and live
-// status updates. Injected into ServerCommandHandler; tests replace it.
+// Фейковый гипервизор: вместо создания VM ждёт случайное время и иногда падает,
+// чего достаточно, чтобы погонять retry, DLQ и live-обновления статуса.
+// Внедряется в ServerCommandHandler; в тестах подменяется.
 import { Injectable } from '@nestjs/common';
 import { config } from '../config';
 
@@ -19,7 +19,7 @@ export class Simulator {
     return `10.0.${this.randomInt(0, 255)}.${this.randomInt(2, 254)}`;
   }
 
-  /** start / stop / delete never fail in the simulation, they only take time. */
+  /** start / stop / delete в симуляции никогда не падают, а только занимают время. */
   async operate(): Promise<void> {
     await this.wait();
   }

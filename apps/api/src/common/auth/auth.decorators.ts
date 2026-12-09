@@ -1,7 +1,8 @@
-// Decorators that controllers put on routes to talk to the global guards:
-// @Public() skips JWT, @Roles() limits a route to roles, @AllowQueryToken()
-// lets SSE pass the token in the URL, @CurrentUser() injects the JWT payload.
-// They only attach metadata; JwtAuthGuard and RolesGuard read it via Reflector.
+// Декораторы, которые контроллеры вешают на маршруты, чтобы общаться с
+// глобальными guard'ами: @Public() пропускает проверку JWT, @Roles() ограничивает
+// маршрут ролями, @AllowQueryToken() разрешает SSE передавать токен в URL,
+// @CurrentUser() внедряет payload JWT. Они только навешивают метаданные;
+// JwtAuthGuard и RolesGuard читают их через Reflector.
 import { SetMetadata, createParamDecorator, type ExecutionContext } from '@nestjs/common';
 import type { JwtPayload, UserRole } from '@minicloud/contracts';
 

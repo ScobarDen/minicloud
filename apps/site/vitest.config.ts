@@ -1,5 +1,5 @@
-// Vitest config for the site: only pure utils are tested, so a plain Node
-// environment is enough and @nuxt/test-utils is not needed.
+// Конфиг Vitest для сайта: тестируются только чистые утилиты, поэтому хватает
+// обычного окружения Node, и @nuxt/test-utils не нужен.
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({

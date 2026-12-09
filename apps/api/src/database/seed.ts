@@ -1,8 +1,8 @@
-// Demo data: 3 plans, a customer, a support user and 5 servers with history.
-// Run by the `migrate` service right after migrations (`pnpm seed`).
-// Idempotent: if plans already exist it does nothing, so restarting the
-// stack never duplicates data.
-// Logins: customer@minicloud.local / support@minicloud.local, password "password123".
+// Демо-данные: 3 тарифа, клиент, пользователь поддержки и 5 серверов с историей.
+// Запускается сервисом `migrate` сразу после миграций (`pnpm seed`).
+// Идемпотентен: если тарифы уже есть, ничего не делает, поэтому перезапуск
+// стека никогда не дублирует данные.
+// Логины: customer@minicloud.local / support@minicloud.local, пароль "password123".
 import 'reflect-metadata';
 import type { ServerStatus } from '@minicloud/contracts';
 import * as bcrypt from 'bcryptjs';
@@ -14,7 +14,7 @@ import dataSource from './data-source';
 
 const PASSWORD = 'password123';
 
-// Each demo server with the path of statuses it went through.
+// Каждый демо-сервер вместе с цепочкой статусов, через которые он прошёл.
 const DEMO_SERVERS: { name: string; planId: string; path: ServerStatus[]; ip: string | null }[] = [
   {
     name: 'web-1',

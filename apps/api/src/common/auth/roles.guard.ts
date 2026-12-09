@@ -1,7 +1,7 @@
-// Global guard #2, runs after JwtAuthGuard has filled request.user from the
-// token. The role is read straight from the JWT payload, not from the
-// database: cheap, but a role change takes effect only after the access
-// token expires (15 minutes by default). That trade-off is fine here.
+// Глобальный guard №2, выполняется после того, как JwtAuthGuard заполнил
+// request.user из токена. Роль читается прямо из payload JWT, а не из базы:
+// дёшево, но смена роли вступает в силу только после истечения access-токена
+// (по умолчанию 15 минут). Здесь такой компромисс приемлем.
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { JwtPayload, UserRole } from '@minicloud/contracts';

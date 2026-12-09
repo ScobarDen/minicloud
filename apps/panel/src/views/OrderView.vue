@@ -1,6 +1,7 @@
 <!--
-  Order form: pick a plan, name the server, submit. The api answers 202 with a
-  "pending" server right away; we jump to its page and watch it come up live.
+  Форма заказа: выбрать тариф, задать имя сервера, отправить. api сразу отвечает
+  202 с сервером в статусе "pending"; переходим на его страницу и в реальном
+  времени наблюдаем, как он поднимается.
 -->
 <script setup lang="ts">
 import { ApiClientError, newIdempotencyKey, type Plan } from '@minicloud/api-client';
@@ -11,8 +12,8 @@ import { api } from '../api';
 import { errorMessage } from '../errors';
 import { useServersStore } from '../stores/servers';
 
-// Same rule as CreateServerDto in apps/api: checking it here gives instant
-// feedback, the api still validates because the browser cannot be trusted.
+// То же правило, что в CreateServerDto в apps/api: проверка здесь даёт мгновенную
+// обратную связь, а api всё равно валидирует, потому что браузеру доверять нельзя.
 const NAME_RULE = /^[a-z0-9][a-z0-9-]{2,31}$/;
 
 const servers = useServersStore();
@@ -26,9 +27,9 @@ const error = ref<string | null>(null);
 const busy = ref(false);
 const nameValid = computed(() => NAME_RULE.test(name.value));
 
-// One key per order attempt, not per click: if the request times out and the
-// user presses "Order" again, the api sees the same key and returns the
-// server from the first attempt instead of creating a second one.
+// Один ключ на попытку заказа, а не на клик: если запрос упал по таймауту и
+// пользователь снова нажал "Order", api видит тот же ключ и возвращает сервер
+// из первой попытки вместо создания второго.
 let idempotencyKey = newIdempotencyKey();
 
 onMounted(async () => {
@@ -48,9 +49,9 @@ async function submit(): Promise<void> {
     const server = await servers.order({ name: name.value, planId: planId.value }, idempotencyKey);
     await router.push({ name: 'server', params: { id: server.id } });
   } catch (e) {
-    // A 4xx means the api rejected the order and created nothing, so the next
-    // submit is a new order and gets a new key. After a network error or 5xx
-    // we cannot know, so the key is kept and a retry stays safe.
+    // 4xx означает, что api отклонил заказ и ничего не создал, поэтому следующая
+    // отправка — это новый заказ с новым ключом. После сетевой ошибки или 5xx
+    // это неизвестно, поэтому ключ сохраняется и повтор остаётся безопасным.
     if (e instanceof ApiClientError && e.status < 500) idempotencyKey = newIdempotencyKey();
     error.value = errorMessage(e);
   } finally {

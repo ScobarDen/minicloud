@@ -1,5 +1,6 @@
-// Read-only access to the price list. Plans change only via migrations/seed,
-// so there are no write methods: the API mirrors what the business allows.
+// Доступ к прайс-листу только на чтение. Тарифы меняются только через
+// migrations/seed, поэтому методов записи нет: API повторяет то, что
+// разрешает бизнес.
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';

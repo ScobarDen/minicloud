@@ -1,6 +1,6 @@
-// /servers: search all servers by name, id or owner e-mail and by status
-// (GET /api/v1/support/servers, backed by a QueryBuilder join in the api).
-// Filters are kept in the URL, so links like /servers?status=failed work.
+// /servers: поиск по всем серверам по имени, id или e-mail владельца и по статусу
+// (GET /api/v1/support/servers, на стороне api — join через QueryBuilder).
+// Фильтры хранятся в URL, поэтому работают ссылки вида /servers?status=failed.
 import { SERVER_STATUSES } from '@minicloud/api-client';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -27,14 +27,14 @@ export function ServersPage() {
     values: filters,
   });
 
-  // Loading the server list, three ways in this repo:
-  //  - support (here): TanStack Query. The query key is the cache key; the
-  //    library fetches, caches, dedupes and refetches by itself, and a
-  //    mutation elsewhere only says "this key is stale".
-  //  - panel: a Pinia store action calls the api-client explicitly and keeps
-  //    the list in state; SSE events patch that state by hand.
-  //  - site: Nuxt useAsyncData fetches on the server during SSR, and the
-  //    browser reuses the serialized result instead of fetching again.
+  // Загрузка списка серверов — в этом репозитории тремя способами:
+  //  - support (здесь): TanStack Query. Query key — это ключ кэша; библиотека
+  //    сама загружает, кэширует, дедуплицирует и перезапрашивает данные, а
+  //    mutation в другом месте лишь сообщает «этот ключ устарел».
+  //  - panel: action Pinia store явно вызывает api-client и хранит список в
+  //    state; SSE-события патчат этот state вручную.
+  //  - site: Nuxt useAsyncData загружает данные на сервере во время SSR, а
+  //    браузер переиспользует сериализованный результат вместо повторной загрузки.
   const { data, isLoading, error } = useQuery({
     queryKey: ['support', 'servers', { ...filters, page }],
     queryFn: () =>
@@ -44,7 +44,7 @@ export function ServersPage() {
         page,
         limit: LIMIT,
       }),
-    // Keep showing the previous page while the next one loads: no table flicker.
+    // Пока грузится следующая страница, показываем предыдущую: таблица не мерцает.
     placeholderData: keepPreviousData,
   });
 

@@ -1,5 +1,5 @@
-// English messages of the panel, the reference locale: ru.ts is typed as
-// `typeof en`, so a key missing in Russian is a compile error.
+// Английские сообщения панели, эталонная локаль: ru.ts типизирован как
+// `typeof en`, поэтому отсутствующий в русской локали ключ даёт ошибку компиляции.
 export default {
   app: {
     servers: 'Servers',

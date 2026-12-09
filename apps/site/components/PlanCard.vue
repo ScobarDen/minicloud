@@ -1,6 +1,6 @@
 <!--
-  One tariff card on the storefront, rendered by pages/index.vue for each
-  plan from GET /api/v1/plans. Purely presentational: takes a Plan prop.
+  Одна карточка тарифа на витрине; pages/index.vue рендерит её для каждого
+  плана из GET /api/v1/plans. Чисто презентационная: принимает prop Plan.
 -->
 <script setup lang="ts">
 import type { Plan } from '@minicloud/api-client';

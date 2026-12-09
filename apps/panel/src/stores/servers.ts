@@ -1,14 +1,14 @@
-// Pinia store (options style) for the customer's servers: the paged list,
-// commands (order/start/stop/delete) and live status updates over SSE.
-// Views only read state and call actions; every HTTP call goes through the
-// shared api-client in ../api.ts, so the store holds no URLs or headers.
+// Pinia store (options style) для серверов клиента: постраничный список,
+// команды (order/start/stop/delete) и живые обновления статусов через SSE.
+// Views только читают state и вызывают actions; каждый HTTP-вызов идёт через
+// общий api-client в ../api.ts, поэтому store не содержит URL и заголовков.
 import type { CreateServerRequest, Server, ServerStatusEvent } from '@minicloud/api-client';
 import { defineStore } from 'pinia';
 import { api } from '../api';
 import { useAuthStore } from './auth';
 
-// Kept outside state: an EventSource is a browser handle, not data to render,
-// and Vue should not wrap it in a reactive proxy.
+// Хранится вне state: EventSource — это браузерный дескриптор, а не данные для
+// рендера, и Vue не должен оборачивать его в реактивный прокси.
 let stream: EventSource | null = null;
 
 export const useServersStore = defineStore('servers', {
@@ -18,7 +18,7 @@ export const useServersStore = defineStore('servers', {
     limit: 10,
     total: 0,
     loading: false,
-    /** Last SSE event; ServerView watches it to reload the history of its server. */
+    /** Последнее SSE-событие; ServerView следит за ним, чтобы перезагрузить историю сервера. */
     lastEvent: null as ServerStatusEvent | null,
   }),
 
@@ -27,11 +27,11 @@ export const useServersStore = defineStore('servers', {
   },
 
   actions: {
-    // Vue/Pinia: the list is fetched in the browser after mount and lives in
-    // this store, which we refresh by hand (load) and patch from SSE. Nuxt
-    // (apps/site) fetches on the server with useAsyncData and ships HTML ready;
-    // React (apps/support) lets the TanStack Query cache own fetching,
-    // caching and refetching.
+    // Vue/Pinia: список загружается в браузере после монтирования и живёт в
+    // этом store, который обновляется вручную (load) и патчится из SSE. Nuxt
+    // (apps/site) загружает данные на сервере через useAsyncData и отдаёт готовый
+    // HTML; React (apps/support) отдаёт загрузку, кэширование и повторные запросы
+    // кэшу TanStack Query.
     async load(page?: number): Promise<void> {
       this.loading = true;
       try {
@@ -44,7 +44,7 @@ export const useServersStore = defineStore('servers', {
       }
     },
 
-    /** The caller owns the idempotency key, so a retried submit reuses it. */
+    /** Ключом идемпотентности владеет вызывающий код, и повторная отправка его переиспользует. */
     async order(request: CreateServerRequest, idempotencyKey: string): Promise<Server> {
       const server = await api.servers.create(request, idempotencyKey);
       this.upsert(server);
@@ -78,22 +78,23 @@ export const useServersStore = defineStore('servers', {
     },
 
     /**
-     * Opens the live status stream. Path of one update: worker -> RabbitMQ
-     * (minicloud.events) -> api's RabbitService -> GET /servers/stream (SSE)
-     * -> this EventSource -> applyStatusEvent -> every view re-renders.
+     * Открывает живой поток статусов. Путь одного обновления: worker -> RabbitMQ
+     * (minicloud.events) -> RabbitService в api -> GET /servers/stream (SSE)
+     * -> этот EventSource -> applyStatusEvent -> перерисовка всех views.
      */
     connectStream(): void {
       const auth = useAuthStore();
       if (stream || !auth.accessToken) return;
-      // EventSource cannot send an Authorization header, so the token goes in
-      // the URL; the api accepts a query token on this one route only.
+      // EventSource не умеет отправлять заголовок Authorization, поэтому токен
+      // передаётся в URL; api принимает токен из query только на этом маршруте.
       stream = new EventSource(api.servers.streamUrl(auth.accessToken));
       stream.onmessage = (message: MessageEvent<string>) => {
         this.applyStatusEvent(JSON.parse(message.data) as ServerStatusEvent);
       };
       stream.onerror = () => {
-        // On a network blip EventSource reconnects by itself (CONNECTING).
-        // A 401 from an expired token closes it for good: refresh and reopen.
+        // При кратком сбое сети EventSource переподключается сам (CONNECTING).
+        // 401 из-за истёкшего токена закрывает его насовсем: делаем refresh и
+        // открываем заново.
         if (stream?.readyState !== EventSource.CLOSED) return;
         this.disconnectStream();
         void auth.refresh().then((token) => {

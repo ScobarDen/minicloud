@@ -1,20 +1,20 @@
-# The whole MiniCloud stack in one command: `docker compose up --build`.
-# Start order is driven by healthchecks, not by guesses:
-#   mysql, rabbitmq (healthy) -> migrate (runs once, exits 0) -> api, worker
+# Весь стек MiniCloud одной командой: `docker compose up --build`.
+# Порядок запуска определяют healthcheck'и, а не догадки:
+#   mysql, rabbitmq (healthy) -> migrate (запускается один раз, выходит с 0) -> api, worker
 #   api (healthy) -> site, panel, support
-# All services join the default network "<folder>_default" that compose
-# creates; inside it every service is reachable by its name (mysql, api, ...).
-# Values come from .env (see .env.example); ${VAR:-default} keeps it optional.
+# Все сервисы подключаются к сети по умолчанию "<folder>_default", которую создаёт
+# compose; внутри неё каждый сервис доступен по своему имени (mysql, api, ...).
+# Значения берутся из .env (см. .env.example); ${VAR:-default} делает его необязательным.
 
-# Shared settings for the two Node backends (api and worker), merged into
-# each service with `<<: *backend-env`. An x- key is ignored by compose itself.
+# Общие настройки для двух Node-бэкендов (api и worker), подмешиваются в каждый
+# сервис через `<<: *backend-env`. Ключ с префиксом x- сам compose игнорирует.
 x-backend-env: &backend-env
   DB_HOST: mysql
   DB_PORT: 3306
   DB_USER: ${MYSQL_USER:-minicloud}
   DB_PASSWORD: ${MYSQL_PASSWORD:-minicloud}
   DB_NAME: ${MYSQL_DATABASE:-minicloud}
-  # "rabbitmq" is the service name below, resolved by compose's DNS.
+  # "rabbitmq" — имя сервиса ниже, его разрешает DNS compose.
   RABBITMQ_URL: amqp://${RABBITMQ_USER:-minicloud}:${RABBITMQ_PASSWORD:-minicloud}@rabbitmq:5672
 
 services:
@@ -22,19 +22,20 @@ services:
     image: mysql:8.4
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
-      # On first start the image creates this database and user for the apps.
+      # При первом запуске образ создаёт эту базу данных и пользователя для приложений.
       MYSQL_DATABASE: ${MYSQL_DATABASE:-minicloud}
       MYSQL_USER: ${MYSQL_USER:-minicloud}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:-minicloud}
-    # Named volume: data survives `docker compose down` (use `down -v` to wipe).
+    # Именованный том: данные переживают `docker compose down` (для очистки — `down -v`).
     volumes:
       - mysql-data:/var/lib/mysql
-    # Exposed for DB tools on the host and for local `pnpm dev`.
+    # Порт открыт для инструментов работы с БД на хосте и для локального `pnpm dev`.
     ports:
       - '3306:3306'
-    # A running container is not a ready database: MySQL needs several seconds
-    # to initialize. Services with `condition: service_healthy` wait for this.
-    # $$ escapes $ for compose, so the shell inside the container expands it.
+    # Запущенный контейнер — ещё не готовая база данных: MySQL нужно несколько
+    # секунд на инициализацию. Сервисы с `condition: service_healthy` ждут этой
+    # проверки. $$ экранирует $ для compose, чтобы переменную раскрыл shell внутри
+    # контейнера.
     healthcheck:
       test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent']
       interval: 5s
@@ -43,24 +44,24 @@ services:
       start_period: 20s
 
   rabbitmq:
-    # The -management tag adds the web UI on :15672 (queues, DLQ, messages).
+    # Тег -management добавляет веб-интерфейс на :15672 (очереди, DLQ, сообщения).
     image: rabbitmq:4.0-management-alpine
-    # RabbitMQ names its data directory after the node name, which includes
-    # the hostname. A fixed hostname keeps queues and messages across
-    # container re-creation (otherwise each new container id = empty broker).
+    # RabbitMQ называет каталог данных по имени узла, в которое входит hostname.
+    # Фиксированный hostname сохраняет очереди и сообщения при пересоздании
+    # контейнера (иначе каждый новый id контейнера = пустой брокер).
     hostname: rabbitmq
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-minicloud}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-minicloud}
-    # Only the database directory goes to the volume. Mounting the whole
-    # /var/lib/rabbitmq also captures .erlang.cookie, which then fails with
-    # "eacces" when the volume's owner differs from the rabbitmq user.
+    # В том попадает только каталог базы данных. При монтировании всего
+    # /var/lib/rabbitmq туда попадает и .erlang.cookie, а это потом падает с
+    # "eacces", если владелец тома отличается от пользователя rabbitmq.
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq/mnesia
     ports:
       - '5672:5672'
       - '15672:15672'
-    # `ping` checks that the node is up and the broker answers.
+    # `ping` проверяет, что узел запущен и брокер отвечает.
     healthcheck:
       test: ['CMD', 'rabbitmq-diagnostics', '-q', 'ping']
       interval: 10s
@@ -68,9 +69,9 @@ services:
       retries: 12
       start_period: 20s
 
-  # One-shot job: applies TypeORM migrations, seeds demo data, exits.
-  # Runs from the api image (same code, different command), so schema and
-  # entities always come from the same build.
+  # Одноразовая задача: применяет миграции TypeORM, заполняет демо-данные и
+  # завершается. Запускается из образа api (тот же код, другая команда), поэтому
+  # схема и сущности всегда берутся из одной и той же сборки.
   migrate:
     build:
       context: .
@@ -88,7 +89,7 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
-    # A finished job must stay finished, not be restarted in a loop.
+    # Завершившаяся задача должна оставаться завершённой, а не перезапускаться в цикле.
     restart: 'no'
 
   api:
@@ -111,11 +112,11 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
-      # Do not start until the schema exists: the api never creates tables.
+      # Не запускаться, пока не появится схема: api никогда не создаёт таблицы.
       migrate:
         condition: service_completed_successfully
-    # /api/health answers 200 only when MySQL and RabbitMQ both respond;
-    # the frontends below wait for it. wget is part of busybox in alpine.
+    # /api/health отвечает 200, только когда отвечают и MySQL, и RabbitMQ;
+    # фронтенды ниже ждут этого. wget входит в busybox в alpine.
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/api/health']
       interval: 5s
@@ -144,8 +145,8 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
-  # Public storefront (Nuxt SSR). Renders pages on the server: it talks to the
-  # api over the internal network (api:3000), the browser talks only to the site.
+  # Публичная витрина (Nuxt SSR). Рендерит страницы на сервере: с api общается по
+  # внутренней сети (api:3000), а браузер общается только с site.
   site:
     build:
       context: .
@@ -162,7 +163,7 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
-  # Customer panel (Vue SPA) served by nginx, which also proxies /api to the api.
+  # Панель клиента (Vue SPA) раздаёт nginx, он же проксирует /api на api.
   panel:
     build:
       context: .
@@ -171,13 +172,13 @@ services:
     image: minicloud/panel:latest
     ports:
       - '8081:8080'
-    # nginx resolves `api` when it starts, so the api container must exist.
+    # nginx разрешает имя `api` при старте, поэтому контейнер api уже должен существовать.
     depends_on:
       api:
         condition: service_healthy
     restart: unless-stopped
 
-  # Support console (React SPA), same nginx setup as the panel.
+  # Консоль поддержки (React SPA), та же настройка nginx, что и у panel.
   support:
     build:
       context: .

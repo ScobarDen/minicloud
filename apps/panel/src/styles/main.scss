@@ -1,6 +1,7 @@
-// Global BEM blocks shared by all views of the panel: page, card, button,
-// field, alert, table. Colors and spacing come only from @minicloud/ui-tokens
-// variables, so the panel matches site and support without a component library.
+// Глобальные BEM-блоки, общие для всех views панели: page, card, button,
+// field, alert, table. Цвета и отступы берутся только из переменных
+// @minicloud/ui-tokens, поэтому панель выглядит как site и support без
+// библиотеки компонентов.
 
 .page {
   max-width: 960px;

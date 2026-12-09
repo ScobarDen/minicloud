@@ -1,5 +1,5 @@
-// Route table of the support console. Everything except /login sits under
-// <Layout>, which redirects to /login when there is no support session.
+// Таблица маршрутов консоли поддержки. Всё, кроме /login, находится внутри
+// <Layout>, который перенаправляет на /login при отсутствии сессии поддержки.
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { LoginPage } from './pages/LoginPage';

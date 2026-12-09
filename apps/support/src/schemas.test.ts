@@ -1,4 +1,4 @@
-// The zod schemas guard what reaches the api from the console forms.
+// Схемы zod контролируют, что попадает в api из форм консоли.
 import { describe, expect, it } from 'vitest';
 import { loginSchema, serverSearchSchema } from './schemas';
 

@@ -1,6 +1,7 @@
-// Shell of every logged-in page: top navigation, current user, logout, and
-// <Outlet/> where React Router renders the matched page. Also the route guard:
-// without a support session it redirects to /login.
+// Оболочка каждой страницы для залогиненного пользователя: верхняя навигация,
+// текущий пользователь, выход и <Outlet/>, где React Router рендерит найденную
+// страницу. Заодно это guard маршрутов: без сессии поддержки перенаправляет на
+// /login.
 import { NavLink, Navigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../auth';
 

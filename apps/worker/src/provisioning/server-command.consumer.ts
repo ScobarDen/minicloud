@@ -1,11 +1,11 @@
-// Reads worker.server-commands and settles every message by hand:
-//  - ack            handler finished (or skipped a duplicate): remove the message;
-//  - retry + ack    handler threw, attempts left: put a copy with attempt+1 into
-//                   the delay queue, then ack the original;
-//  - nack(requeue=false)  last attempt failed or the body is garbage: the
-//                   broker moves it to the DLQ via the queue's dead-letter exchange.
-// Why not plain nack(requeue=true) for retries: the message would come back
-// instantly, in a tight loop, with no attempt counter.
+// Читает worker.server-commands и вручную завершает каждое сообщение:
+//  - ack            handler отработал (или пропустил дубликат): удалить сообщение;
+//  - retry + ack    handler бросил исключение, попытки остались: положить копию с
+//                   attempt+1 в очередь задержки, затем сделать ack оригинала;
+//  - nack(requeue=false)  последняя попытка не удалась или тело — мусор: брокер
+//                   переносит сообщение в DLQ через dead-letter exchange очереди.
+// Почему для retry не обычный nack(requeue=true): сообщение вернулось бы
+// мгновенно, в плотном цикле и без счётчика попыток.
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import {
   ATTEMPT_HEADER,
@@ -27,8 +27,8 @@ export class ServerCommandConsumer implements OnApplicationBootstrap {
     private readonly handler: ServerCommandHandler,
   ) {}
 
-  // OnApplicationBootstrap runs after every OnModuleInit, so the connection
-  // and topology from RabbitService are ready before we start consuming.
+  // OnApplicationBootstrap выполняется после всех OnModuleInit, поэтому
+  // соединение и топология из RabbitService готовы до начала чтения очереди.
   async onApplicationBootstrap(): Promise<void> {
     await this.rabbit.channel.consume(QUEUES.serverCommands, (msg) => {
       if (msg) void this.onMessage(msg);
@@ -43,7 +43,7 @@ export class ServerCommandConsumer implements OnApplicationBootstrap {
     try {
       command = JSON.parse(msg.content.toString()) as ServerCommandMessage;
     } catch {
-      // A "poison" message will never parse, retrying is pointless.
+      // "Ядовитое" сообщение не распарсится никогда, retry бессмыслен.
       this.logger.error('Malformed command, sending to DLQ');
       channel.nack(msg, false, false);
       return;
@@ -58,9 +58,9 @@ export class ServerCommandConsumer implements OnApplicationBootstrap {
         `${command.type} ${command.serverId} failed (attempt ${attempt}/${MAX_ATTEMPTS}): ${String(error)}`,
       );
       if (attempt < MAX_ATTEMPTS) {
-        // Publish the copy first, ack second: if we crash in between, the
-        // original is redelivered and the handler's idempotency absorbs the
-        // duplicate. The other order could lose the command.
+        // Сначала публикуем копию, потом ack: если упадём между ними, оригинал
+        // будет доставлен повторно, а идемпотентность handler'а поглотит
+        // дубликат. При обратном порядке команда может потеряться.
         channel.publish(EXCHANGES.retry, msg.fields.routingKey, msg.content, {
           ...msg.properties,
           persistent: true,

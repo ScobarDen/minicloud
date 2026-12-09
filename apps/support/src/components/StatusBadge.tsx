@@ -1,6 +1,6 @@
-// Colored server status label used in the server list and detail page. The
-// color comes from @minicloud/ui-tokens, so a status looks the same in panel,
-// site and support.
+// Цветная метка статуса сервера для списка серверов и страницы сервера. Цвет
+// берётся из @minicloud/ui-tokens, поэтому статус выглядит одинаково в panel,
+// site и support.
 import type { ServerStatus } from '@minicloud/api-client';
 
 export function StatusBadge({ status }: { status: ServerStatus }) {

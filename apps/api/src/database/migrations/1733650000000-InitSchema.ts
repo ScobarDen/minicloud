@@ -1,9 +1,9 @@
-// First migration: creates all four tables. Applied by the one-shot `migrate`
-// service in docker-compose.yml (pnpm migration:run) before the api starts.
-// Why hand-written SQL and not `synchronize: true`: see
-// docs/adr/0004-typeorm-migrations.md. In short, synchronize silently alters
-// a live schema (and may drop columns); a migration is reviewed, versioned
-// and applied exactly once, tracked in the `migrations` table.
+// Первая миграция: создаёт все четыре таблицы. Применяется одноразовым
+// сервисом `migrate` в docker-compose.yml (pnpm migration:run) до старта api.
+// Почему SQL написан вручную, а не `synchronize: true`: см.
+// docs/adr/0004-typeorm-migrations.md. Коротко: synchronize молча меняет живую
+// схему (и может удалить колонки); миграция проходит ревью, версионируется
+// и применяется ровно один раз, что фиксируется в таблице `migrations`.
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class InitSchema1733650000000 implements MigrationInterface {
@@ -34,8 +34,9 @@ export class InitSchema1733650000000 implements MigrationInterface {
       ) ENGINE=InnoDB
     `);
 
-    // MySQL allows many NULLs in a UNIQUE index, so orders without an
-    // Idempotency-Key never collide, while repeated keys of one owner do.
+    // MySQL допускает много NULL в UNIQUE-индексе, поэтому заказы без
+    // Idempotency-Key никогда не конфликтуют, а повторные ключи одного
+    // владельца — конфликтуют.
     await queryRunner.query(`
       CREATE TABLE servers (
         id varchar(36) NOT NULL,
@@ -71,7 +72,7 @@ export class InitSchema1733650000000 implements MigrationInterface {
     `);
   }
 
-  // down() must undo up() exactly, in reverse order because of foreign keys.
+  // down() должен точно откатывать up(), в обратном порядке из-за внешних ключей.
   async down(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query('DROP TABLE server_events');
     await queryRunner.query('DROP TABLE servers');

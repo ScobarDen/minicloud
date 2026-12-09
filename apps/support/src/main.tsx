@@ -1,6 +1,6 @@
-// Entry point of the support console (loaded by index.html). Sets up the
-// providers every page relies on: TanStack Query cache, router, auth session,
-// and the shared design tokens.
+// Точка входа консоли поддержки (загружается из index.html). Настраивает
+// провайдеры, на которые опирается каждая страница: кэш TanStack Query, роутер,
+// сессию авторизации и общие дизайн-токены.
 import '@minicloud/ui-tokens/tokens.css';
 import './styles.css';
 import { ApiClientError } from '@minicloud/api-client';
@@ -13,8 +13,8 @@ import { App } from './App';
 import { AuthProvider } from './auth';
 
 const queryClient = new QueryClient({
-  // A 401 that survives the api-client's automatic refresh means the session
-  // is really over: drop the tokens and start from the login page.
+  // 401, оставшийся после автоматического refresh в api-client, означает, что
+  // сессия действительно закончилась: сбрасываем токены и начинаем со страницы входа.
   queryCache: new QueryCache({
     onError: (error) => {
       if (error instanceof ApiClientError && error.status === 401) {
@@ -24,7 +24,7 @@ const queryClient = new QueryClient({
     },
   }),
   defaultOptions: {
-    // 4xx answers will not change on retry; only retry other failures once.
+    // Ответ 4xx при повторе не изменится; остальные ошибки повторяем один раз.
     queries: {
       retry: (count, error) =>
         !(error instanceof ApiClientError && error.status < 500) && count < 1,

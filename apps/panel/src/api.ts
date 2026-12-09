@@ -1,8 +1,8 @@
-// The one api-client instance of the panel. Pinia stores and views import
-// `api` from here and never call fetch themselves. baseUrl '' = same origin:
-// Vite's proxy (dev) or nginx (Docker) forwards /api to apps/api.
-// The token callbacks read the auth store lazily, at request time, which also
-// keeps the api.ts <-> stores/auth.ts import cycle harmless.
+// Единственный экземпляр api-client в панели. Pinia stores и views импортируют
+// `api` отсюда и сами fetch не вызывают. baseUrl '' = тот же origin: прокси Vite
+// (dev) или nginx (Docker) перенаправляет /api в apps/api.
+// Колбэки токенов читают auth store лениво, в момент запроса, поэтому цикл
+// импортов api.ts <-> stores/auth.ts безвреден.
 import { createApiClient } from '@minicloud/api-client';
 import { useAuthStore } from './stores/auth';
 
@@ -13,7 +13,8 @@ export const api = createApiClient({
 });
 
 /**
- * No token and no refresh hook. Used for the refresh call itself: if that
- * call got 401 through `api`, the client would try to refresh again, forever.
+ * Без токена и без хука refresh. Используется для самого вызова refresh: если бы
+ * этот вызов получил 401 через `api`, клиент снова пытался бы сделать refresh,
+ * и так бесконечно.
  */
 export const anonymousApi = createApiClient({ baseUrl: '' });

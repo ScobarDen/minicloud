@@ -1,6 +1,6 @@
-// Data access for users. AuthService uses it for login/registration,
-// SupportService for search, UsersController for /users/me. All password
-// handling stays in AuthService; this service only stores the hash.
+// Доступ к данным пользователей. AuthService использует его для входа и
+// регистрации, SupportService — для поиска, UsersController — для /users/me.
+// Вся работа с паролями остаётся в AuthService; этот сервис только хранит хеш.
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { UserRole } from '@minicloud/contracts';
@@ -17,7 +17,7 @@ export class UsersService {
     return user;
   }
 
-  /** The only query that selects passwordHash (hidden by `select: false`). */
+  /** Единственный запрос, который выбирает passwordHash (скрыт через `select: false`). */
   findByEmailWithPassword(email: string): Promise<UserEntity | null> {
     return this.users
       .createQueryBuilder('user')

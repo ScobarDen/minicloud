@@ -1,6 +1,6 @@
-// The worker's mapping of `server_events`. Every step the worker takes
-// (provisioning, running, failed, ...) is appended here with actor "worker",
-// so support sees the full history next to the user's own actions.
+// Маппинг `server_events` на стороне воркера. Каждый шаг воркера
+// (provisioning, running, failed, ...) дописывается сюда с actor "worker",
+// чтобы поддержка видела полную историю рядом с действиями самого пользователя.
 import type { ServerStatus } from '@minicloud/contracts';
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn } from 'typeorm';
 

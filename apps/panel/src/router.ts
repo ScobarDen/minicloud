@@ -1,12 +1,12 @@
-// Vue Router: URL -> view. The global beforeEach guard sends anonymous users
-// to /login and remembers where they wanted to go. It only checks that a
-// token exists; whether it is still valid is up to the api (401 -> refresh).
+// Vue Router: URL -> view. Глобальный guard beforeEach отправляет анонимных
+// пользователей на /login и запоминает, куда они хотели попасть. Он проверяет
+// только наличие токена; действителен ли токен, решает api (401 -> refresh).
 import { createRouter, createWebHistory } from 'vue-router';
 import { useAuthStore } from './stores/auth';
 import ServersView from './views/ServersView.vue';
 
 export const router = createRouter({
-  // HTML5 history (/servers/42, no #); nginx falls back to index.html for it.
+  // HTML5 history (/servers/42, без #); для таких путей nginx отдаёт index.html.
   history: createWebHistory(),
   routes: [
     {

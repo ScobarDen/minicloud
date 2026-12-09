@@ -1,5 +1,5 @@
-// Public entry of @minicloud/contracts. Every app imports from here, never
-// from inner files, so the package can reorganize itself freely.
+// Публичная точка входа @minicloud/contracts. Все приложения импортируют отсюда,
+// а не из внутренних файлов, поэтому пакет может свободно менять свою структуру.
 export * from './api';
 export * from './messaging';
 export * from './plan';

@@ -1,7 +1,7 @@
-// Global guard #1 (registered as APP_GUARD in AppModule, runs before
-// RolesGuard). Every route is protected by default; @Public() opts out. It
-// verifies the access token and puts its payload on request.user, which is
-// how RolesGuard and @CurrentUser() later learn who is calling.
+// Глобальный guard №1 (зарегистрирован как APP_GUARD в AppModule, выполняется
+// до RolesGuard). По умолчанию защищён каждый маршрут; @Public() отключает
+// защиту. Guard проверяет access-токен и кладёт его payload в request.user —
+// так RolesGuard и @CurrentUser() потом узнают, кто вызывает.
 import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
@@ -28,14 +28,14 @@ export class JwtAuthGuard implements CanActivate {
 
     let payload: JwtPayload;
     try {
-      // Signature and expiry are checked here; no database call is needed,
-      // which is the whole point of a self-contained JWT.
+      // Подпись и срок действия проверяются здесь; обращение к базе не нужно,
+      // в этом и весь смысл самодостаточного JWT.
       payload = await this.jwt.verifyAsync<JwtPayload>(token, { secret: config.jwt.accessSecret });
     } catch {
       throw new UnauthorizedException('Invalid or expired access token');
     }
-    // A refresh token is signed with another secret, but checking `type` too
-    // makes the intent obvious and survives a misconfigured shared secret.
+    // Refresh-токен подписан другим секретом, но проверка `type` делает
+    // намерение явным и спасает при ошибочно общем секрете в конфиге.
     if (payload.type !== 'access') throw new UnauthorizedException('Not an access token');
 
     request.user = payload;
@@ -45,8 +45,9 @@ export class JwtAuthGuard implements CanActivate {
   private extractToken(request: Request, allowQuery: boolean): string | undefined {
     const [scheme, value] = request.headers.authorization?.split(' ') ?? [];
     if (scheme === 'Bearer' && value) return value;
-    // EventSource in the browser cannot send headers, so the SSE route alone
-    // accepts ?access_token=. Elsewhere tokens in URLs would end up in logs.
+    // EventSource в браузере не умеет слать заголовки, поэтому только
+    // SSE-маршрут принимает ?access_token=. В остальных местах токены в URL
+    // оседали бы в логах.
     if (allowQuery && typeof request.query.access_token === 'string') {
       return request.query.access_token;
     }

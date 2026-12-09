@@ -1,7 +1,7 @@
-// Session state of the support console: who is logged in, login and logout.
-// App.tsx wraps the router in <AuthProvider>; pages read it via useAuth().
-// The role check here is only UX: the real gate is the api's RolesGuard,
-// which rejects /support/* for any token whose JWT role is not "support".
+// Состояние сессии консоли поддержки: кто залогинен, вход и выход.
+// App.tsx оборачивает роутер в <AuthProvider>; страницы читают его через useAuth().
+// Проверка роли здесь нужна только для UX: настоящая защита — RolesGuard в api,
+// который отклоняет /support/* для любого токена, чья роль в JWT не "support".
 import type { User } from '@minicloud/api-client';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -17,7 +17,7 @@ import { api, clearTokens, hasTokens, saveTokens } from './api';
 
 interface AuthState {
   user: User | null;
-  /** true until the stored token has been checked on startup */
+  /** true, пока сохранённый токен не проверен при запуске */
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
@@ -41,8 +41,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     const result = await api.auth.login({ email, password });
-    // A customer's credentials are valid, but useless here: refuse them
-    // before storing the tokens, so nothing half-logged-in remains.
+    // Учётные данные клиента валидны, но здесь бесполезны: отклоняем их до
+    // сохранения токенов, чтобы не осталось полузалогиненного состояния.
     if (result.user.role !== 'support') {
       throw new Error('This console is for the support team only');
     }
@@ -53,7 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     clearTokens();
     setUser(null);
-    // Cached pages of the previous session must not leak to the next one.
+    // Закэшированные страницы предыдущей сессии не должны утечь в следующую.
     queryClient.clear();
   }, [queryClient]);
 

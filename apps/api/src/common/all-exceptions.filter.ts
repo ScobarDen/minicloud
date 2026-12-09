@@ -1,7 +1,7 @@
-// Global exception filter: the single place that turns any thrown error into
-// the ApiError envelope from @minicloud/contracts. Registered in
-// configure-app.ts. Clients never have to guess the error shape, whether the
-// error came from class-validator, a guard, the state machine or a bug.
+// Глобальный фильтр исключений: единственное место, которое превращает любую
+// брошенную ошибку в обёртку ApiError из @minicloud/contracts. Регистрируется
+// в configure-app.ts. Клиентам не приходится гадать о форме ошибки, откуда бы
+// она ни пришла: из class-validator, guard, машины состояний или бага.
 import {
   ArgumentsHost,
   Catch,
@@ -37,8 +37,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
   private describe(
     exception: unknown,
   ): Pick<ApiError, 'statusCode' | 'error' | 'message' | 'details'> {
-    // Domain rule broken: the state machine said "no". 409 Conflict means
-    // "the request is valid, but not in the resource's current state".
+    // Нарушено доменное правило: машина состояний сказала "нет". 409 Conflict
+    // означает "запрос корректен, но не в текущем состоянии ресурса".
     if (exception instanceof InvalidStatusTransitionError) {
       return { statusCode: HttpStatus.CONFLICT, error: 'Conflict', message: exception.message };
     }
@@ -49,7 +49,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       if (typeof res === 'string') {
         return { statusCode, error: exception.name, message: res };
       }
-      // ValidationPipe puts an array of per-field messages into `message`.
+      // ValidationPipe кладёт в `message` массив сообщений по каждому полю.
       const { message, error } = res as { message?: string | string[]; error?: string };
       if (Array.isArray(message)) {
         return {

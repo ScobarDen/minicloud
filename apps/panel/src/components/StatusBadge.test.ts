@@ -1,5 +1,5 @@
-// StatusBadge must translate the status and expose a BEM modifier per status,
-// which is what the pulse animation and the color hook onto.
+// StatusBadge должен переводить статус и выставлять BEM-модификатор для каждого
+// статуса: именно к нему привязаны анимация пульсации и цвет.
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import { createAppI18n } from '../i18n';

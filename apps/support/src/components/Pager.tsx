@@ -1,5 +1,5 @@
-// Previous/next controls under every paged table. Works with the api's
-// page/limit/total envelope (Page<T> from contracts).
+// Кнопки «назад/вперёд» под каждой постраничной таблицей. Работают с конвертом
+// page/limit/total из api (Page<T> из contracts).
 
 interface Props {
   page: number;

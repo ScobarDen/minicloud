@@ -1,5 +1,5 @@
-// /api/v1/auth: the only public write endpoints. Used by site (register),
-// panel and support (login, refresh).
+// /api/v1/auth: единственные публичные эндпоинты на запись. Используются в site
+// (регистрация), panel и support (вход, refresh).
 import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import type { AuthTokens, LoginResponse, User } from '@minicloud/contracts';
@@ -18,7 +18,7 @@ export class AuthController {
     return this.auth.register(body.email, body.password);
   }
 
-  // Login creates no resource, so 200 instead of Nest's default 201 for POST.
+  // Вход не создаёт ресурс, поэтому 200 вместо стандартного для POST в Nest 201.
   @Post('login')
   @HttpCode(HttpStatus.OK)
   login(@Body() body: CredentialsDto): Promise<LoginResponse> {

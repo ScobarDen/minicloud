@@ -1,6 +1,6 @@
-// Connection options shared by the running api (AppModule) and the TypeORM
-// CLI data source used for migrations and the seed script, so both always
-// talk to the same database with the same entities.
+// Опции подключения, общие для работающего api (AppModule) и data source
+// TypeORM CLI, который используется для миграций и seed-скрипта, — так оба
+// всегда ходят в одну и ту же базу с одними и теми же сущностями.
 import type { DataSourceOptions } from 'typeorm';
 import { config } from '../config';
 import { PlanEntity } from '../plans/entities/plan.entity';
@@ -12,15 +12,15 @@ export const typeormOptions: DataSourceOptions = {
   type: 'mysql',
   ...config.db,
   entities: [PlanEntity, UserEntity, ServerEntity, ServerEventEntity],
-  // Never let TypeORM change the schema on startup; migrations do that.
+  // Никогда не давать TypeORM менять схему при старте; это делают миграции.
   synchronize: false,
-  // Store and read DATETIME as UTC so createdAt means the same on every machine.
+  // Хранить и читать DATETIME в UTC, чтобы createdAt значил одно и то же на любой машине.
   timezone: 'Z',
   extra: {
-    // MySQL 8 authenticates with caching_sha2_password, which on a non-TLS
-    // connection needs the server's RSA key. Fetching it unauthenticated is
-    // acceptable inside the private compose network of a sandbox; in
-    // production connect over TLS (`ssl` option) instead.
+    // MySQL 8 аутентифицирует через caching_sha2_password, которому на
+    // соединении без TLS нужен RSA-ключ сервера. Получать его без
+    // аутентификации допустимо внутри приватной compose-сети песочницы;
+    // в проде вместо этого подключайтесь по TLS (опция `ssl`).
     allowPublicKeyRetrieval: true,
   },
 };

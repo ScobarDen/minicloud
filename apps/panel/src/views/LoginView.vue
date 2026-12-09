@@ -1,7 +1,7 @@
 <!--
-  Login page of the panel. Calls the auth store, which calls api.auth.login.
-  Support accounts can technically log in too, so the role is checked here:
-  this panel is for customers only.
+  Страница входа в панель. Вызывает auth store, который вызывает api.auth.login.
+  Технически войти могут и учётные записи поддержки, поэтому роль проверяется
+  здесь: эта панель только для клиентов.
 -->
 <script setup lang="ts">
 import { ref } from 'vue';

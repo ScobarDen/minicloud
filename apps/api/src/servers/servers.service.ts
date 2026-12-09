@@ -1,8 +1,8 @@
-// Business logic of servers: ordering, user commands (start/stop/delete),
-// support retry, history. Called by ServersController and SupportService.
-// Every status change goes through `transition()`, which consults the state
-// machine from @minicloud/contracts, writes the change and its ServerEvent in
-// one transaction, then announces it on RabbitMQ.
+// Бизнес-логика серверов: заказ, пользовательские команды (start/stop/delete),
+// повтор от поддержки, история. Вызывается из ServersController и SupportService.
+// Каждая смена статуса проходит через `transition()`: он сверяется с машиной
+// состояний из @minicloud/contracts, в одной транзакции записывает изменение
+// и его ServerEvent, а затем объявляет о нём в RabbitMQ.
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
@@ -22,7 +22,7 @@ import { ServerEntity } from './entities/server.entity';
 
 export type UserCommand = Exclude<ServerCommandType, 'provision'>;
 
-/** The status the api sets right away; the worker finishes the job later. */
+/** Статус, который api ставит сразу; работу позже доделывает worker. */
 const COMMAND_TARGET: Record<UserCommand, ServerStatus> = {
   start: 'starting',
   stop: 'stopping',
@@ -50,9 +50,9 @@ export class ServersService {
 
   list(user: JwtPayload, query: PageQuery): Promise<[ServerEntity[], number]> {
     return this.servers.findAndCount({
-      // Customers see only their own servers and not the deleted ones;
-      // support sees everything. The filter lives in the query, not in the
-      // controller, so no code path can forget it.
+      // Клиенты видят только свои серверы, причём без удалённых; поддержка
+      // видит всё. Фильтр живёт в запросе, а не в контроллере, поэтому ни один
+      // путь в коде не может о нём забыть.
       where: user.role === 'support' ? {} : { ownerId: user.sub, status: Not('deleted') },
       order: { createdAt: 'DESC' },
       skip: skipOf(query),
@@ -62,8 +62,8 @@ export class ServersService {
 
   async getVisible(user: JwtPayload, id: string): Promise<ServerEntity> {
     const server = await this.servers.findOneBy({ id });
-    // 404, not 403, for someone else's server: a 403 would confirm that the
-    // id exists, which is information the caller should not have.
+    // 404, а не 403, для чужого сервера: 403 подтвердил бы, что такой id
+    // существует, а этой информации у вызывающего быть не должно.
     if (!server || (user.role !== 'support' && server.ownerId !== user.sub)) {
       throw new NotFoundException('Server not found');
     }
@@ -71,9 +71,9 @@ export class ServersService {
   }
 
   /**
-   * Order a server. Only writes "pending" and enqueues the real work: the
-   * HTTP request returns 202 in milliseconds while provisioning takes seconds
-   * (minutes in a real cloud) in the worker. See docs/adr/0001.
+   * Заказ сервера. Только записывает "pending" и ставит реальную работу в
+   * очередь: HTTP-запрос возвращает 202 за миллисекунды, а provisioning в
+   * worker занимает секунды (в настоящем облаке — минуты). См. docs/adr/0001.
    */
   async order(
     user: JwtPayload,
@@ -81,8 +81,9 @@ export class ServersService {
     idempotencyKey?: string,
   ): Promise<ServerEntity> {
     const ownerId = user.sub;
-    // Idempotency: a client that timed out and retries with the same key gets
-    // the server created by the first attempt instead of a second one.
+    // Идемпотентность: клиент, который отвалился по таймауту и повторяет
+    // запрос с тем же ключом, получает сервер, созданный первой попыткой,
+    // а не второй.
     if (idempotencyKey) {
       const existing = await this.servers.findOneBy({ ownerId, idempotencyKey });
       if (existing) return existing;
@@ -91,8 +92,8 @@ export class ServersService {
 
     let server: ServerEntity;
     try {
-      // Server row and its first history row are committed together or not
-      // at all: there is never a server without the "created" event.
+      // Строка сервера и первая строка его истории коммитятся вместе или не
+      // коммитятся вовсе: сервера без события "created" не бывает.
       server = await this.dataSource.transaction(async (manager) => {
         const created = await manager.save(
           manager.create(ServerEntity, {
@@ -115,17 +116,19 @@ export class ServersService {
         return created;
       });
     } catch (error) {
-      // Two parallel requests with one key both passed the check above; the
-      // unique index let only one insert win. The loser returns the winner.
+      // Два параллельных запроса с одним ключом оба прошли проверку выше;
+      // уникальный индекс пропустил только одну вставку. Проигравший
+      // возвращает сервер победителя.
       if (idempotencyKey && isDuplicateKey(error)) {
         return this.servers.findOneByOrFail({ ownerId, idempotencyKey });
       }
       throw error;
     }
 
-    // Published after commit, so the worker never sees a server that does not
-    // exist yet. The opposite gap (commit ok, publish lost) leaves the server
-    // in "pending"; the outbox pattern would close it, see docs/adr/0001.
+    // Публикация после коммита, поэтому worker никогда не увидит сервер,
+    // которого ещё нет. Обратная дыра (коммит прошёл, публикация потерялась)
+    // оставляет сервер в "pending"; её закрыл бы паттерн outbox,
+    // см. docs/adr/0001.
     this.rabbit.publishCommand('provision', server.id, actorOf(user));
     this.announce(server, null);
     return server;
@@ -138,7 +141,7 @@ export class ServersService {
     return server;
   }
 
-  /** Support's "retry" button: failed -> pending and a fresh provision command. */
+  /** Кнопка "retry" у поддержки: failed -> pending и новая команда provision. */
   async retryProvisioning(id: string, actor: string): Promise<ServerEntity> {
     const server = await this.servers.findOneBy({ id });
     if (!server) throw new NotFoundException('Server not found');
@@ -154,13 +157,13 @@ export class ServersService {
 
   private async transition(server: ServerEntity, to: ServerStatus, actor: string): Promise<void> {
     const from = server.status;
-    // Throws InvalidStatusTransitionError; AllExceptionsFilter turns it into 409.
+    // Бросает InvalidStatusTransitionError; AllExceptionsFilter превращает его в 409.
     assertTransition(from, to);
 
     await this.dataSource.transaction(async (manager) => {
-      // Compare-and-set: the UPDATE succeeds only if nobody (the worker, a
-      // second tab) changed the status since we read it. Without the status
-      // in WHERE, two "stop" clicks could both pass assertTransition.
+      // Compare-and-set: UPDATE проходит, только если с момента чтения статус
+      // никто не поменял (worker, вторая вкладка). Без статуса в WHERE два
+      // клика "stop" могли бы оба пройти assertTransition.
       const result = await manager.update(
         ServerEntity,
         { id: server.id, status: from },

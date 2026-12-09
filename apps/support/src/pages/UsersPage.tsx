@@ -1,6 +1,6 @@
-// /users: search customers and staff by e-mail (GET /api/v1/support/users).
-// Filters live in the URL (?q=&page=), so a support agent can paste a link
-// to exactly this search into a ticket.
+// /users: поиск клиентов и сотрудников по e-mail (GET /api/v1/support/users).
+// Фильтры хранятся в URL (?q=&page=), поэтому сотрудник поддержки может вставить
+// в тикет ссылку именно на этот поиск.
 import { api } from '../api';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';

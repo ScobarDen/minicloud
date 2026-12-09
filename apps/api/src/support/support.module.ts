@@ -1,5 +1,5 @@
-// Support feature module: builds on users and servers instead of duplicating
-// their logic.
+// Фичемодуль поддержки: опирается на users и servers, а не дублирует их
+// логику.
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ServerEntity } from '../servers/entities/server.entity';

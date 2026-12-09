@@ -1,7 +1,7 @@
 <!--
-  Colored, translated server status. Used in the server list and on the
-  server page. The color comes from the shared token --mc-status-<status>,
-  so the same status looks the same in panel and support.
+  Цветной переведённый статус сервера. Используется в списке серверов и на
+  странице сервера. Цвет берётся из общего токена --mc-status-<status>,
+  поэтому один и тот же статус выглядит одинаково в panel и support.
 -->
 <script setup lang="ts">
 import type { ServerStatus } from '@minicloud/api-client';
@@ -41,7 +41,7 @@ const { t } = useI18n();
     background: var(--badge-color);
   }
 
-  // Transitional statuses pulse: the worker is busy with this server.
+  // Переходные статусы пульсируют: worker сейчас занят этим сервером.
   &--pending,
   &--provisioning,
   &--starting,

@@ -1,4 +1,4 @@
-// Unit tests for the plan formatting helpers (plain vitest, no Nuxt runtime).
+// Unit-тесты хелперов форматирования планов (чистый vitest, без рантайма Nuxt).
 import { describe, expect, it } from 'vitest';
 import { formatPlanSpecs, formatPrice } from './format';
 

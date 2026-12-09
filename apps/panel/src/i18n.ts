@@ -1,6 +1,6 @@
-// vue-i18n setup: Composition API mode (legacy: false), so components use
-// useI18n() inside <script setup>. main.ts installs it; App.vue switches the
-// locale and saves the choice; tests create their own instance.
+// Настройка vue-i18n: режим Composition API (legacy: false), поэтому компоненты
+// используют useI18n() внутри <script setup>. main.ts подключает его, App.vue
+// переключает локаль и сохраняет выбор, тесты создают собственный экземпляр.
 import { createI18n } from 'vue-i18n';
 import en from './locales/en';
 import ru from './locales/ru';

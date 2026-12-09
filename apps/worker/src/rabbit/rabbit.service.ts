@@ -1,19 +1,19 @@
-// RabbitMQ connection of the worker and the full command topology. Why plain
-// amqplib and not @nestjs/microservices: see docs/adr/0002. In short, we want
-// to see and control exchanges, DLX arguments, manual ack/nack and the retry
-// queue, which the Nest transport hides.
+// Подключение воркера к RabbitMQ и вся топология команд. Почему голый amqplib,
+// а не @nestjs/microservices, см. в docs/adr/0002. Коротко: нужно видеть и
+// контролировать exchange'и, аргументы DLX, ручные ack/nack и retry-очередь,
+// а транспорт Nest всё это прячет.
 //
-// Topology declared here:
+// Топология, которая здесь объявляется:
 //
 //   api --server.provision|start|stop|delete--> [minicloud.commands] (direct)
-//        --> queue worker.server-commands  (x-dead-letter-exchange = minicloud.dlx)
-//              | handler fails, attempt < 3: republish to [minicloud.retry] + ack
-//              |    --> queue worker.server-commands.retry (TTL 5s, DLX = minicloud.commands)
-//              |    --> after TTL the broker routes it back to the main queue
-//              | handler fails, attempt = 3: nack(requeue = false)
-//                   --> [minicloud.dlx] (fanout) --> queue worker.server-commands.dlq
+//        --> очередь worker.server-commands  (x-dead-letter-exchange = minicloud.dlx)
+//              | handler упал, attempt < 3: переопубликовать в [minicloud.retry] + ack
+//              |    --> очередь worker.server-commands.retry (TTL 5s, DLX = minicloud.commands)
+//              |    --> по истечении TTL брокер возвращает её в основную очередь
+//              | handler упал, attempt = 3: nack(requeue = false)
+//                   --> [minicloud.dlx] (fanout) --> очередь worker.server-commands.dlq
 //
-//   worker --server.status--> [minicloud.events] (fanout) --> each api instance
+//   worker --server.status--> [minicloud.events] (fanout) --> каждый инстанс api
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { EXCHANGES, QUEUES, ROUTING_KEYS, type ServerStatusEvent } from '@minicloud/contracts';
 import * as amqp from 'amqplib';
@@ -67,10 +67,10 @@ export class RabbitService implements OnModuleInit, OnModuleDestroy {
     await ch.assertExchange(EXCHANGES.retry, 'fanout', { durable: true });
     await ch.assertExchange(EXCHANGES.deadLetter, 'fanout', { durable: true });
 
-    // durable queue + persistent messages = commands survive a broker restart.
-    // Queue arguments are fixed at creation: asserting the same queue later
-    // with different arguments fails with PRECONDITION_FAILED. To change them
-    // (e.g. RETRY_DELAY_MS) delete the queue in the management UI first.
+    // durable-очередь + persistent-сообщения = команды переживают рестарт брокера.
+    // Аргументы очереди фиксируются при создании: повторный assert той же очереди
+    // с другими аргументами падает с PRECONDITION_FAILED. Чтобы их поменять
+    // (например, RETRY_DELAY_MS), сначала удалите очередь в management UI.
     await ch.assertQueue(QUEUES.serverCommands, {
       durable: true,
       deadLetterExchange: EXCHANGES.deadLetter,
@@ -79,10 +79,10 @@ export class RabbitService implements OnModuleInit, OnModuleDestroy {
       await ch.bindQueue(QUEUES.serverCommands, EXCHANGES.commands, key);
     }
 
-    // The delay queue has no consumers on purpose. A message sits here for
-    // messageTtl ms, expires, and the broker dead-letters it to
-    // minicloud.commands with its original routing key: a delayed retry made
-    // of plain RabbitMQ features, no plugin and no setTimeout in our code.
+    // У очереди задержки намеренно нет консьюмеров. Сообщение лежит здесь
+    // messageTtl мс, истекает, и брокер отправляет его как dead letter в
+    // minicloud.commands с исходным routing key: отложенный retry на штатных
+    // возможностях RabbitMQ, без плагинов и без setTimeout в нашем коде.
     await ch.assertQueue(QUEUES.serverCommandsRetry, {
       durable: true,
       messageTtl: config.retryDelayMs,
@@ -90,15 +90,15 @@ export class RabbitService implements OnModuleInit, OnModuleDestroy {
     });
     await ch.bindQueue(QUEUES.serverCommandsRetry, EXCHANGES.retry, '');
 
-    // Final resting place of commands that failed MAX_ATTEMPTS times. Nobody
-    // consumes it automatically: a human looks at it (management UI) and
-    // decides. In MiniCloud support uses the "retry" button instead.
+    // Последнее пристанище команд, упавших MAX_ATTEMPTS раз. Автоматически её
+    // никто не читает: человек смотрит в неё (management UI) и решает, что
+    // делать. В MiniCloud поддержка вместо этого пользуется кнопкой "retry".
     await ch.assertQueue(QUEUES.serverCommandsDead, { durable: true });
     await ch.bindQueue(QUEUES.serverCommandsDead, EXCHANGES.deadLetter, '');
 
-    // prefetch caps how many unacked messages this channel holds. Without it
-    // RabbitMQ would push the whole backlog into one worker's memory, and a
-    // second worker instance would get nothing to do.
+    // prefetch ограничивает число неподтверждённых сообщений на этом канале.
+    // Без него RabbitMQ вытолкнул бы весь бэклог в память одного воркера, а
+    // второму инстансу воркера было бы нечего делать.
     await ch.prefetch(config.prefetch);
   }
 

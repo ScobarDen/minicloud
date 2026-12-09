@@ -1,5 +1,5 @@
-// Public entry of @minicloud/api-client. Contracts are re-exported so a
-// frontend needs one import for both the client and the types it returns.
+// Публичная точка входа @minicloud/api-client. Контракты реэкспортируются, чтобы
+// фронтенду хватало одного импорта и для клиента, и для возвращаемых им типов.
 export * from '@minicloud/contracts';
 export {
   createApiClient,

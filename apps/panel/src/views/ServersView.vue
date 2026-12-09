@@ -1,8 +1,8 @@
 <!--
-  The customer's server list (home page of the panel). Reads everything from
-  the servers store: the list itself, paging, and live statuses that arrive
-  over SSE. Buttons are enabled by the shared state machine (canTransition),
-  so the UI offers exactly the commands the api will accept.
+  Список серверов клиента (главная страница панели). Всё читает из servers
+  store: сам список, пагинацию и живые статусы, приходящие через SSE. Доступность
+  кнопок определяет общая машина состояний (canTransition), поэтому UI предлагает
+  ровно те команды, которые примет api.
 -->
 <script setup lang="ts">
 import { canTransition, type Server } from '@minicloud/api-client';

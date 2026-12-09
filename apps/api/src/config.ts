@@ -1,7 +1,8 @@
-// Typed view of the environment variables the api reads. Every other file
-// imports `config` instead of touching process.env, so the full list of
-// settings is visible in one place and defaults match .env.example.
-// Used by AppModule, the TypeORM data source (migrations/seed) and guards.
+// Типизированное представление переменных окружения, которые читает api. Все
+// остальные файлы импортируют `config`, а не трогают process.env, поэтому
+// полный список настроек виден в одном месте, а значения по умолчанию
+// совпадают с .env.example.
+// Используется в AppModule, data source TypeORM (migrations/seed) и guard'ах.
 
 function int(value: string | undefined, fallback: number): number {
   const parsed = Number.parseInt(value ?? '', 10);

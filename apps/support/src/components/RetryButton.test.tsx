@@ -1,5 +1,5 @@
-// The retry action must exist only for failed servers, matching the state
-// machine's single failed -> pending transition.
+// Действие повтора должно существовать только для серверов в статусе failed —
+// в соответствии с единственным переходом failed -> pending в машине состояний.
 import type { Server } from '@minicloud/api-client';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';

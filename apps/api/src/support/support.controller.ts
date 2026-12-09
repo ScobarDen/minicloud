@@ -1,6 +1,6 @@
-// /api/v1/support: endpoints only the support role may call. @Roles on the
-// class applies to every route; RolesGuard enforces it using the role from
-// the JWT. Server history for support reuses GET /servers/:id/events.
+// /api/v1/support: эндпоинты, доступные только роли support. @Roles на классе
+// действует на все маршруты; RolesGuard проверяет его по роли из JWT. История
+// сервера для поддержки переиспользует GET /servers/:id/events.
 import {
   Controller,
   Get,

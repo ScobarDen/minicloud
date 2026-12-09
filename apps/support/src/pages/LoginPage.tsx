@@ -1,6 +1,6 @@
-// /login: e-mail + password form for support staff. react-hook-form keeps the
-// inputs uncontrolled (no re-render per keystroke), zodResolver plugs the
-// shared loginSchema in as its validator.
+// /login: форма e-mail + пароль для сотрудников поддержки. react-hook-form держит
+// поля неконтролируемыми (без перерендера на каждое нажатие), zodResolver
+// подключает общую loginSchema в качестве валидатора.
 import { ApiClientError } from '@minicloud/api-client';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';

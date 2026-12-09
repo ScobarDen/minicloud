@@ -1,5 +1,5 @@
-// Users feature module. TypeOrmModule.forFeature registers the
-// Repository<UserEntity> provider that UsersService injects.
+// Фичемодуль пользователей. TypeOrmModule.forFeature регистрирует провайдер
+// Repository<UserEntity>, который внедряет UsersService.
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { UserEntity } from './entities/user.entity';

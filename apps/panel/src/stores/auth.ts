@@ -1,7 +1,7 @@
-// Pinia store (options style: state / getters / actions) for the logged-in
-// customer. LoginView calls login(), api.ts calls refresh() on a 401, App.vue
-// watches isAuthenticated to open or close the live SSE stream.
-// Tokens live in localStorage so a page reload keeps the session.
+// Pinia store (options style: state / getters / actions) для залогиненного
+// клиента. LoginView вызывает login(), api.ts вызывает refresh() при 401, App.vue
+// следит за isAuthenticated, чтобы открыть или закрыть живой SSE-поток.
+// Токены хранятся в localStorage, поэтому перезагрузка страницы сохраняет сессию.
 import type { User } from '@minicloud/api-client';
 import { defineStore } from 'pinia';
 import { anonymousApi, api } from '../api';
@@ -9,8 +9,8 @@ import { anonymousApi, api } from '../api';
 const ACCESS_KEY = 'minicloud.panel.accessToken';
 const REFRESH_KEY = 'minicloud.panel.refreshToken';
 
-// Several requests can hit 401 at the same moment; they all await one
-// refresh call instead of each spending the refresh token separately.
+// Несколько запросов могут получить 401 одновременно; все они ждут один вызов
+// refresh, а не тратят refresh token каждый по отдельности.
 let refreshing: Promise<string | null> | null = null;
 
 export const useAuthStore = defineStore('auth', {
@@ -32,7 +32,7 @@ export const useAuthStore = defineStore('auth', {
       return response.user;
     },
 
-    /** After a reload only tokens survive; ask the api who we are. */
+    /** После перезагрузки сохраняются только токены; спрашиваем у api, кто мы. */
     async restoreUser(): Promise<void> {
       try {
         this.user = await api.auth.me();

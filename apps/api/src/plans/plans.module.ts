@@ -1,5 +1,5 @@
-// Plans feature module; exports PlansService so ServersService can check that
-// an ordered plan exists.
+// Фичемодуль тарифов; экспортирует PlansService, чтобы ServersService мог
+// проверить, что заказанный тариф существует.
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { PlanEntity } from './entities/plan.entity';

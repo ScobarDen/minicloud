@@ -1,8 +1,8 @@
-// The server lifecycle state machine: the single place that says which status
-// may follow which. The api checks it before accepting a user command (and
-// answers 409 otherwise), the worker checks it before every step, the panel
-// uses it to decide which buttons to show. Change a transition here and all
-// three follow.
+// Конечный автомат жизненного цикла сервера: единственное место, где сказано,
+// какой статус может следовать за каким. api сверяется с ним перед тем, как
+// принять команду пользователя (иначе отвечает 409), worker — перед каждым шагом,
+// panel — чтобы решить, какие кнопки показывать. Измените переход здесь, и все
+// трое последуют за ним.
 
 export const SERVER_STATUSES = [
   'pending',
@@ -18,8 +18,9 @@ export const SERVER_STATUSES = [
 
 export type ServerStatus = (typeof SERVER_STATUSES)[number];
 
-// Adjacency list instead of a big switch: easy to read top to bottom and easy
-// to test exhaustively. 'failed' -> 'pending' is the support "retry" button.
+// Список смежности вместо большого switch: легко читается сверху вниз и легко
+// покрывается исчерпывающими тестами. 'failed' -> 'pending' — это кнопка "retry"
+// в консоли поддержки.
 export const SERVER_TRANSITIONS: Readonly<Record<ServerStatus, readonly ServerStatus[]>> = {
   pending: ['provisioning', 'deleting'],
   provisioning: ['running', 'failed', 'deleting'],
@@ -52,7 +53,7 @@ export function assertTransition(from: ServerStatus, to: ServerStatus): void {
   }
 }
 
-/** Statuses in which nothing is happening and the user may issue a command. */
+/** Статусы, в которых ничего не происходит и пользователь может отправить команду. */
 export const SETTLED_STATUSES: readonly ServerStatus[] = [
   'running',
   'stopped',

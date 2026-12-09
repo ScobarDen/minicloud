@@ -1,54 +1,55 @@
 # syntax=docker/dockerfile:1.7
-# Image of apps/support, the React support console. Build context is the repo
-# root: `docker build -f apps/support/Dockerfile .`
-# Multi-stage: Node + pnpm build the static bundle, and the final image is only
-# nginx with HTML/JS/CSS. No Node, no node_modules, no sources ship to production.
+# Образ apps/support — консоли поддержки на React. Контекст сборки — корень
+# репозитория: `docker build -f apps/support/Dockerfile .`
+# Multi-stage: Node + pnpm собирают статический бандл, а итоговый образ — только
+# nginx с HTML/JS/CSS. Ни Node, ни node_modules, ни исходники в production не попадают.
 
-# One place to bump Node for every build stage.
+# Единственное место, где меняется версия Node для всех стадий сборки.
 ARG NODE_VERSION=22-alpine
 
-# ---- base: Node + the exact pnpm version from package.json "packageManager"
+# ---- base: Node + точная версия pnpm из поля "packageManager" в package.json
 FROM node:${NODE_VERSION} AS base
-# Where pnpm keeps its content-addressable store; a cache mount targets it below.
+# Здесь pnpm хранит content-addressable store; ниже на него нацелен cache mount.
 ENV PNPM_HOME=/pnpm \
     npm_config_store_dir=/pnpm/store \
     COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 ENV PATH=$PNPM_HOME:$PATH
-# corepack ships with Node and installs the pinned pnpm, no global npm install.
+# corepack входит в Node и ставит закреплённую версию pnpm без глобального npm install.
 RUN corepack enable && corepack prepare pnpm@9.15.9 --activate
 WORKDIR /repo
 
-# ---- deps: download every package listed in the lockfile
+# ---- deps: скачивание всех пакетов, перечисленных в lockfile
 FROM base AS deps
-# Only lockfile + workspace manifest: this slow layer is rebuilt only when
-# dependencies change, not on every source edit.
+# Только lockfile + манифест workspace: этот медленный слой пересобирается лишь
+# при изменении зависимостей, а не при каждой правке исходников.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-# Fill the pnpm store from the lockfile alone; the cache mount keeps the store
-# between builds, so only new packages are downloaded.
+# Заполнение store pnpm только по lockfile; cache mount сохраняет store между
+# сборками, поэтому скачиваются только новые пакеты.
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm fetch
 
-# ---- build: install from the store and bundle
+# ---- build: установка из store и сборка бандла
 FROM deps AS build
 COPY . .
-# --offline: everything is already in the store. The filter installs the
-# console plus the workspace packages it uses (api-client, contracts, ui-tokens).
+# --offline: всё уже лежит в store. Фильтр устанавливает консоль и пакеты
+# workspace, которые она использует (api-client, contracts, ui-tokens).
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --offline --frozen-lockfile --filter "@minicloud/support..."
-# Builds in dependency order: contracts, api-client, then `vite build` -> apps/support/dist.
+# Сборка в порядке зависимостей: contracts, api-client, затем `vite build` -> apps/support/dist.
 RUN pnpm --filter "@minicloud/support..." build
 
-# ---- dev: used by docker-compose.dev.yml (target: dev); sources are
-# bind-mounted over /repo/apps/support/src and Vite reloads on change.
+# ---- dev: используется docker-compose.dev.yml (target: dev); исходники
+# подключаются через bind mount поверх /repo/apps/support/src, и Vite
+# перезагружается при изменениях.
 FROM build AS dev
 ENV NODE_ENV=development
 CMD ["pnpm", "--filter", "@minicloud/support", "dev"]
 
-# ---- runtime: plain nginx serving the static files
-# The "unprivileged" nginx image runs as a non-root user and therefore
-# listens on 8080 instead of 80 (ports below 1024 need root).
+# ---- runtime: обычный nginx, раздающий статику
+# Образ nginx "unprivileged" работает от не-root пользователя и поэтому
+# слушает 8080 вместо 80 (портам ниже 1024 нужен root).
 FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime
-# Our server block: SPA fallback and the /api reverse proxy to the api service.
+# Наш server-блок: SPA fallback и reverse proxy /api на сервис api.
 COPY apps/support/nginx.conf /etc/nginx/conf.d/default.conf
-# Only the built bundle from the build stage, nothing else.
+# Только собранный бандл из стадии build, больше ничего.
 COPY --from=build /repo/apps/support/dist /usr/share/nginx/html
 EXPOSE 8080
