@@ -8,4 +8,5 @@ coverage/
 .env
 .DS_Store
 *.tsbuildinfo
-.vitepress/cache/
+**/.vitepress/cache/
+.playwright-mcp/

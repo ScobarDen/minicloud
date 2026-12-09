@@ -6,6 +6,13 @@ const repo = 'https://github.com/ScobarDen/minicloud';
 export default withMermaid(
   defineConfig({
     lang: 'ru-RU',
+    // GitHub Pages отдаёт сайт проекта из подпапки /minicloud/; локально — корень.
+    base: process.env.STUDY_BASE ?? '/',
+    vite: {
+      optimizeDeps: {
+        include: ['mermaid', 'dayjs'],
+      },
+    },
     title: 'Fullstack-тренажёр',
     description:
       'Подготовка к собеседованию на fullstack TypeScript-разработчика на примере MiniCloud',
