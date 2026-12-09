@@ -273,7 +273,7 @@ process.on('uncaughtException', (err) => {
 
 - Продолжать работу после `uncaughtException` — плохая идея: могли остаться незакрытые транзакции и полуизменённые объекты.
 - `async`-функция в `EventEmitter`-обработчике или `setTimeout` без `try/catch` порождает unhandled rejection.
-- `void promise` без `.catch` — та же история. В MiniCloud consumer делает `void this.onMessage(msg)`, но сам `onMessage` ловит все ошибки внутри.
+- `void promise` без `.catch` — та же история. В MiniCloud consumer не ждёт `onMessage(msg, channel)`, но вешает на него `.catch` с warn: ошибки обработки `onMessage` ловит сам, а `.catch` страхует от того, что канал умер посреди обработки и `ack` бросил.
   :::
 
 ## Утечки памяти и профилирование

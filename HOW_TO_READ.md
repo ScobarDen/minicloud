@@ -55,12 +55,13 @@ docker compose up --build
    - транзакция «сервер + событие»;
    - гонка двух одинаковых Idempotency-Key, которую разруливает уникальный индекс;
    - compare-and-set `UPDATE ... WHERE status = :from`;
-   - публикация **после** коммита и честно задокументированная дыра (outbox, ADR-0001).
+   - публикация **после** коммита с ожиданием publisher confirm и честно
+     задокументированная дыра (outbox, ADR-0001).
 5. **Воркер**: `apps/worker/src/rabbit/rabbit.service.ts` (схема топологии в
    шапке), затем `provisioning/server-command.consumer.ts` (ack / retry / nack),
    затем `provisioning/server-command.handler.ts` (идемпотентность).
 6. **Обратный путь**: `apps/api/src/messaging/rabbit.service.ts` (эксклюзивная
-   очередь, `statusEvents$`), затем `servers.controller.ts#stream`, затем
+   очередь, `statusEvents$`, confirm-канал и переподключение), затем `servers.controller.ts#stream`, затем
    `apps/panel/src/stores/servers.ts#connectStream`.
 
 После этого шага понятно 80% архитектуры.
@@ -80,7 +81,8 @@ docker compose up --build
 ## 🗄️ Шаг 4. База (20 мин)
 
 - `apps/api/src/database/migrations/…-InitSchema.ts`: читай SQL рядом с
-  `entities/*.entity.ts` и сопоставляй колонки.
+  `entities/*.entity.ts` и сопоставляй колонки. Следом `…-ServersOwnerCreatedIndex.ts`:
+  индекс, добавленный отдельной миграцией после EXPLAIN.
 - `apps/worker/src/entities/`: та же таблица, но «урезанная» сущность.
   Подумай, почему так.
 - `apps/api/src/support/support.service.ts`: QueryBuilder с join и GROUP BY.
@@ -128,6 +130,10 @@ docker compose up --build
    `apps/api/src/common/all-exceptions.filter.ts`.
 5. **Двойной клик.** Отправь два `POST /api/v1/servers` с одним заголовком
    `Idempotency-Key`. В ответ придёт один и тот же сервер.
+6. **Уронить брокер.** `docker compose stop rabbitmq`: `/api/health` станет
+   503 `degraded`, заказ вернёт ошибку вместо 202 (а строка в `pending`
+   останется: это та самая дыра из ADR-0001). `docker compose start rabbitmq`:
+   в пределах 30 секунд api и воркер переподключатся сами, health снова 200.
 
 ## 📚 Когда читать документацию
 

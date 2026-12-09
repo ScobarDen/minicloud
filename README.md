@@ -86,9 +86,9 @@ http://localhost:5190).
 | 2   | `docs/adr/0001` … `0007`                                                   | Почему всё устроено именно так. Коротко.                                          |
 | 3   | `apps/api/src/main.ts`, `configure-app.ts`, `app.module.ts`                | Как собирается Nest-приложение: префикс, версионирование, pipes, filter, guards.  |
 | 4   | `apps/api/src/common/auth/*`, `auth/auth.service.ts`                       | JWT access/refresh, глобальные guards, роль из токена.                            |
-| 5   | `apps/api/src/servers/entities/*`, `database/migrations/*`                 | Сущности TypeORM, связи, миграция, написанная руками.                             |
+| 5   | `apps/api/src/servers/entities/*`, `database/migrations/*`                 | Сущности TypeORM, связи, миграции, написанные руками.                             |
 | 6   | `apps/api/src/servers/servers.service.ts` + `.spec.ts`                     | Транзакции, идемпотентность, переходы через compare-and-set, unit-тесты с моками. |
-| 7   | `apps/api/src/messaging/rabbit.service.ts`, `servers.controller.ts#stream` | Публикация команд, приём событий, SSE.                                            |
+| 7   | `apps/api/src/messaging/rabbit.service.ts`, `servers.controller.ts#stream` | Публикация команд с publisher confirms, приём событий, переподключение, SSE.      |
 | 8   | `apps/worker/src/rabbit/rabbit.service.ts`                                 | Exchanges, очереди, DLX, retry-очередь с TTL, prefetch.                           |
 | 9   | `apps/worker/src/provisioning/*` + `.spec.ts`                              | ack/nack/retry, идемпотентный обработчик, тест повторной доставки.                |
 | 10  | `apps/api/src/support/support.service.ts`                                  | QueryBuilder: поиск с join и отчёт с GROUP BY.                                    |

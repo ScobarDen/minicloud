@@ -478,7 +478,7 @@ class CircuitBreaker {
 ```
 
 - **Где:** вызовы внешних API (платёжки, гипервизор), библиотека `opossum` в Node, service mesh (Istio).
-- **В MiniCloud:** нет. Есть `connectWithRetry` в `RabbitService` — это **retry**, а не предохранитель. Для вызовов настоящего гипервизора из воркера я бы добавил circuit breaker, чтобы при его падении не жечь все три попытки каждого сообщения.
+- **В MiniCloud:** нет. Есть `connectWithRetry` и `scheduleReconnect` с экспоненциальной паузой до 30 с в `RabbitService` — это **retry** с backoff, а не предохранитель. Для вызовов настоящего гипервизора из воркера я бы добавил circuit breaker, чтобы при его падении не жечь все три попытки каждого сообщения.
 
 ## Антипаттерны
 

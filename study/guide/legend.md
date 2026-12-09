@@ -181,6 +181,13 @@ sequenceDiagram
   Note over R,MQ: падение между publish и UPDATE даст дубль, его поглотит идемпотентный воркер
 ```
 
+### 8. Нашёл и починил: команды, которые терялись по дороге в RabbitMQ
+
+- **S:** Проект уже работал, но, перечитывая код api и воркера, я нашёл три дыры. Очередь `worker.server-commands` объявлял только воркер: команда, опубликованная до его первого старта, уходила в exchange без привязок и пропадала. api публиковал через обычный канал — `publish()` лишь кладёт байты в сокет, и клиент получал 202, даже если брокер команду не принял. А переподключения на лету не было: после рестарта RabbitMQ api и воркер жили с мёртвым каналом, и `/api/health` при этом отвечал 200.
+- **T:** Сделать так, чтобы команда либо гарантированно легла в durable-очередь, либо клиент узнал об ошибке, а сервисы сами пережили рестарт брокера.
+- **A:** Вынес параметры очереди команд в `SERVER_COMMANDS_QUEUE` и `COMMAND_ROUTING_KEYS` в `packages/contracts` и объявляю её в обоих сервисах: аргументы совпадают до байта, иначе брокер ответит `PRECONDITION_FAILED`. В api перешёл на `createConfirmChannel`: `publishCommand` возвращает Promise, который резолвится по подтверждению брокера, а `ServersService` его ждёт. На `close` соединения канал обнуляется, и `scheduleReconnect` пробует снова с паузой 2 с → ×2 → максимум 30 с; ошибка канала закрывает соединение, чтобы путь восстановления был один. В воркере `RabbitService.onChannel()` заново оформляет `consume` на каждом новом канале, а consumer делает ack/nack на том канале, который доставил сообщение, и ловит ошибку обработки, чтобы unhandled rejection не ронял процесс.
+- **R:** Проверил вживую: остановил RabbitMQ — `/api/health` честно 503 `degraded`, `rabbit: false`; поднял — api и воркер переподключились сами, без рестарта контейнеров: health снова 200, воркер заново подписался на очередь, новый заказ дошёл до `running`, а события статуса пришли в браузер по SSE. Дыру «коммит прошёл, публикация не удалась» это не закрывает — для неё по-прежнему нужен outbox, — но теперь клиент получает ошибку вместо ложного 202.
+
 ## Что было сложно
 
 Говори 2–3 пункта, с конкретикой:
@@ -198,6 +205,7 @@ sequenceDiagram
 | Что                        | Почему сейчас так                                            | Что бы сделал                                                                                                                                                                                |
 | -------------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Transactional outbox**   | Код короче; дыра задокументирована (ADR-0001)                | Таблица `outbox` в той же транзакции + relay (поллинг или CDC через Debezium)                                                                                                                |
+| **Healthcheck воркера**    | У api есть `/api/health`, у воркера — нет                    | HTTP-эндпоинт или файл-heartbeat: жив ли канал к RabbitMQ и есть ли подписка на очередь; liveness/readiness в k8s по нему                                                                    |
 | **Refresh-токены**         | Не хранятся на сервере и не ротируются, лежат в localStorage | Refresh в httpOnly + Secure + SameSite cookie, таблица токенов с ротацией и отзывом, детект повторного использования                                                                         |
 | **Токен в URL для SSE**    | Ограничение `EventSource`                                    | Одноразовый короткий тикет на поток от отдельного эндпоинта или cookie-сессия для потока                                                                                                     |
 | **Роль из JWT**            | Дёшево, без запроса в БД                                     | Смена роли применяется только после истечения access (до 15 мин); для критичных действий — проверка в БД или короткий TTL                                                                    |
@@ -214,9 +222,9 @@ sequenceDiagram
 
 ## В MiniCloud
 
-- [servers.service.ts](https://github.com/ScobarDen/minicloud/blob/main/apps/api/src/servers/servers.service.ts) — истории 1, 2, 7: идемпотентность, транзакция, CAS, публикация после коммита.
+- [servers.service.ts](https://github.com/ScobarDen/minicloud/blob/main/apps/api/src/servers/servers.service.ts) — истории 1, 2, 7, 8: идемпотентность, транзакция, CAS, публикация после коммита с ожиданием confirm.
 - [server-command.consumer.ts](https://github.com/ScobarDen/minicloud/blob/main/apps/worker/src/provisioning/server-command.consumer.ts) и [server-command.handler.ts](https://github.com/ScobarDen/minicloud/blob/main/apps/worker/src/provisioning/server-command.handler.ts) — история 3: ack, retry, DLQ, идемпотентный обработчик.
-- [apps/worker/src/rabbit/rabbit.service.ts](https://github.com/ScobarDen/minicloud/blob/main/apps/worker/src/rabbit/rabbit.service.ts) — топология с DLX и retry-очередью в шапке файла.
+- [apps/worker/src/rabbit/rabbit.service.ts](https://github.com/ScobarDen/minicloud/blob/main/apps/worker/src/rabbit/rabbit.service.ts) — топология с DLX и retry-очередью в шапке файла, переподключение и `onChannel` (история 8).
 - [servers.controller.ts](https://github.com/ScobarDen/minicloud/blob/main/apps/api/src/servers/servers.controller.ts), [apps/api/src/messaging/rabbit.service.ts](https://github.com/ScobarDen/minicloud/blob/main/apps/api/src/messaging/rabbit.service.ts), [stores/servers.ts](https://github.com/ScobarDen/minicloud/blob/main/apps/panel/src/stores/servers.ts) — история 4: SSE от RabbitMQ до EventSource.
 - [server-status.ts](https://github.com/ScobarDen/minicloud/blob/main/packages/contracts/src/server-status.ts) и [client.ts](https://github.com/ScobarDen/minicloud/blob/main/packages/api-client/src/client.ts) — история 5.
 - [apps/api/Dockerfile](https://github.com/ScobarDen/minicloud/blob/main/apps/api/Dockerfile) и [docker-compose.yml](https://github.com/ScobarDen/minicloud/blob/main/docker-compose.yml) — история 6.
@@ -244,7 +252,7 @@ sequenceDiagram
 :::
 
 ::: details Что будет, если api упадёт между коммитом и публикацией?
-Сервер останется в `pending` навсегда — это известная дыра, задокументированная в ADR-0001. Решение — transactional outbox. Временный обходной путь — периодическая задача, которая находит «застрявшие» `pending` старше N минут и публикует команду повторно; это безопасно благодаря идемпотентности воркера.
+Сервер останется в `pending` навсегда — это известная дыра, задокументированная в ADR-0001. Publisher confirms её не закрывают: они гарантируют, что опубликованная команда принята брокером, но не помогут, если до публикации дело не дошло. Решение — transactional outbox. Временный обходной путь — периодическая задача, которая находит «застрявшие» `pending` старше N минут и публикует команду повторно; это безопасно благодаря идемпотентности воркера.
 :::
 
 ::: details Почему 202, а не 201?

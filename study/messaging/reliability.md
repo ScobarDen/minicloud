@@ -148,7 +148,7 @@ function backoffMs(attempt: number, baseMs = 1000, capMs = 60_000): number {
 
 Двухфазный коммит (2PC/XA) между БД и брокером RabbitMQ не поддерживает, да и в целом его избегают: медленно и хрупко.
 
-MiniCloud выбрал «commit, потом publish» и **честно записал дыру** в ADR-0001.
+MiniCloud выбрал «commit, потом publish» и **честно записал дыру** в ADR-0001. Publisher confirms (команды api публикует через confirm-канал и ждёт подтверждения) сужают её: если брокер не принял команду, клиент получает ошибку, а не ложный 202. Но если процесс умер между коммитом и публикацией, строка в `pending` всё равно останется без команды.
 
 ## Transactional outbox
 
@@ -215,7 +215,7 @@ server = await this.dataSource.transaction(async (manager) => {
 });
 ```
 
-3. Поллер (в api или отдельным процессом), с confirm-каналом:
+3. Поллер (в api или отдельным процессом), с confirm-каналом — в api он уже есть, `publishCommand` ждёт подтверждения брокера:
 
 ```ts
 @Injectable()
@@ -358,7 +358,8 @@ async beforeApplicationShutdown() {
 - [servers.service.ts](https://github.com/ScobarDen/minicloud/blob/main/apps/api/src/servers/servers.service.ts) — `retryProvisioning()` для кнопки поддержки ([RetryButton.tsx](https://github.com/ScobarDen/minicloud/blob/main/apps/support/src/components/RetryButton.tsx)): `failed → pending` + новая команда. Плюс HTTP-идемпотентность через `Idempotency-Key`.
 - [ADR-0001](https://github.com/ScobarDen/minicloud/blob/main/docs/adr/0001-async-provisioning-via-queue.md) — «Известная дыра»: commit и publish — две операции, outbox не сделан ради краткости. На собесе это сильный ход: «я знаю про дыру, вот как её закрыть» (план выше).
 - [apps/worker/src/main.ts](https://github.com/ScobarDen/minicloud/blob/main/apps/worker/src/main.ts) — `enableShutdownHooks()`: по SIGTERM соединение закрывается, unacked возвращаются в очередь. Чего нет: `channel.cancel` и ожидания in-flight обработчиков — текущая операция прерывается и будет повторена (идемпотентность это переживает).
-- Чего нет и что бы добавил: outbox, publisher confirms, алерты на DLQ, exponential backoff (сейчас фиксированные 5 с).
+- [apps/api/src/messaging/rabbit.service.ts](https://github.com/ScobarDen/minicloud/blob/main/apps/api/src/messaging/rabbit.service.ts) — publisher confirms для команд: `createConfirmChannel`, `publishCommand` резолвится по подтверждению брокера, `ServersService` его ждёт. Очередь команд объявляют и api, и worker, поэтому команда до первого старта воркера не теряется. Переподключение на лету — в обоих сервисах, см. [RabbitMQ](/messaging/rabbitmq).
+- Чего нет и что бы добавил: outbox, алерты на DLQ, exponential backoff в ретраях обработки (сейчас фиксированные 5 с TTL-очереди), healthcheck воркера.
 
 ## Вопросы на собеседовании
 
@@ -415,7 +416,7 @@ Polling проще: обычный SQL, никаких новых систем, 
 :::
 
 ::: details Что будет в MiniCloud, если api упадёт между коммитом и публикацией?
-Сервер останется в `pending` навсегда: строка есть, команды нет. Это известная дыра из ADR-0001. Закрывается outbox: команда пишется в таблицу в той же транзакции, relay её публикует. Быстрый костыль — периодический джоб «переопубликовать команды для серверов в pending старше N минут»; идемпотентный воркер переживёт дубль.
+Сервер останется в `pending` навсегда: строка есть, команды нет. Это известная дыра из ADR-0001; publisher confirms её не закрывают — они подтверждают только ту публикацию, до которой дело дошло. Закрывается outbox: команда пишется в таблицу в той же транзакции, relay её публикует. Быстрый костыль — периодический джоб «переопубликовать команды для серверов в pending старше N минут»; идемпотентный воркер переживёт дубль.
 :::
 
 ## Шпаргалка

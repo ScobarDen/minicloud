@@ -111,6 +111,18 @@ describe('ServerCommandConsumer', () => {
     expect(channel.publish).not.toHaveBeenCalled();
   });
 
+  it('acks on the channel that delivered the message, not on the current one', async () => {
+    const deliveringChannel = { ack: jest.fn(), nack: jest.fn(), publish: jest.fn() };
+
+    await consumer.onMessage(
+      message({ type: 'provision' }),
+      deliveringChannel as unknown as Parameters<typeof consumer.onMessage>[1],
+    );
+
+    expect(deliveringChannel.ack).toHaveBeenCalledTimes(1);
+    expect(channel.ack).not.toHaveBeenCalled();
+  });
+
   it('dead-letters a message that is not JSON', async () => {
     const garbage = { ...message({}), content: Buffer.from('not json') } as ConsumeMessage;
     await consumer.onMessage(garbage);

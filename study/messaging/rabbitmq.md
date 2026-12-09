@@ -45,6 +45,8 @@ const confirmChannel = await connection.createConfirmChannel();
 
 ::: warning Подводный камень
 amqplib **не переподключается сам**. Если брокер рестартанул, connection закрывается с событием `close`/`error`, и приложение должно пересоздать соединение, каналы, топологию и подписки. Для продакшена используют обёртки вроде `amqp-connection-manager` или пишут свой reconnect.
+
+В MiniCloud reconnect свой, одинаковый в api и worker: на `close` соединения канал обнуляется и `scheduleReconnect` пробует снова с паузой 2 с → ×2 → максимум 30 с. Ошибка канала закрывает всё соединение, чтобы путь восстановления был один. Подписки воркер восстанавливает через `RabbitService.onChannel()`. Подробно — в разделе «Переподключение» ниже.
 :::
 
 ## Типы exchange
@@ -200,6 +202,8 @@ ch.publish('commands', 'server.provision', body, { persistent: true }, (err) => 
 await ch.waitForConfirms(); // или промисифицировать колбэк
 ```
 
+В MiniCloud так публикуются команды из api: `publishCommand` промисифицирует колбэк, и `ServersService` ждёт его — не подтвердил брокер, клиент получает ошибку, а не 202. События статуса идут без ожидания: их потеря безвредна.
+
 Ещё два связанных механизма: `mandatory: true` + событие `return` — брокер вернёт сообщение, если его некуда маршрутизировать; и обратное давление — когда `publish()` вернул `false`, жди события `drain`.
 
 ## Consumer ack, nack, reject
@@ -321,7 +325,7 @@ flowchart LR
 | `minicloud.events`             | fanout, durable                                               | api и worker  | События `server.status` всем инстансам api                              |
 | `minicloud.retry`              | fanout, durable                                               | worker        | Вход в очередь задержки                                                 |
 | `minicloud.dlx`                | fanout, durable                                               | worker        | Dead-letter exchange основной очереди                                   |
-| `worker.server-commands`       | durable, DLX=`minicloud.dlx`                                  | worker        | Рабочая очередь команд                                                  |
+| `worker.server-commands`       | durable, DLX=`minicloud.dlx`                                  | api и worker  | Рабочая очередь команд                                                  |
 | `worker.server-commands.retry` | durable, TTL=`RETRY_DELAY_MS` (5 с), DLX=`minicloud.commands` | worker        | Отложенный повтор, у неё нет потребителей                               |
 | `worker.server-commands.dlq`   | durable                                                       | worker        | Команды, исчерпавшие попытки; читает человек                            |
 | `''` (имя от брокера)          | exclusive, autoDelete                                         | каждый api    | Приватная очередь событий инстанса                                      |
@@ -336,12 +340,11 @@ await ch.assertExchange(EXCHANGES.events, 'fanout', { durable: true });
 await ch.assertExchange(EXCHANGES.retry, 'fanout', { durable: true });
 await ch.assertExchange(EXCHANGES.deadLetter, 'fanout', { durable: true });
 
-await ch.assertQueue(QUEUES.serverCommands, {
-  durable: true,
-  deadLetterExchange: EXCHANGES.deadLetter,
-});
-for (const key of COMMAND_KEYS) {
-  await ch.bindQueue(QUEUES.serverCommands, EXCHANGES.commands, key);
+// параметры общие с api, из @minicloud/contracts: { durable: true, deadLetterExchange: 'minicloud.dlx' }
+const { name, options } = SERVER_COMMANDS_QUEUE;
+await ch.assertQueue(name, options);
+for (const key of COMMAND_ROUTING_KEYS) {
+  await ch.bindQueue(name, EXCHANGES.commands, key);
 }
 
 await ch.assertQueue(QUEUES.serverCommandsRetry, {
@@ -391,29 +394,51 @@ try {
 Из [apps/api/src/messaging/rabbit.service.ts](https://github.com/ScobarDen/minicloud/blob/main/apps/api/src/messaging/rabbit.service.ts):
 
 ```ts
-await this.channel.assertExchange(EXCHANGES.commands, 'direct', { durable: true });
-await this.channel.assertExchange(EXCHANGES.events, 'fanout', { durable: true });
+const channel = await connection.createConfirmChannel();
+await channel.assertExchange(EXCHANGES.commands, 'direct', { durable: true });
+await channel.assertExchange(EXCHANGES.events, 'fanout', { durable: true });
+await channel.assertExchange(EXCHANGES.deadLetter, 'fanout', { durable: true });
+
+// та же очередь команд, что у worker: команда до его первого старта не пропадёт
+const { name, options } = SERVER_COMMANDS_QUEUE;
+await channel.assertQueue(name, options);
+for (const key of COMMAND_ROUTING_KEYS) await channel.bindQueue(name, EXCHANGES.commands, key);
 
 // имя '' -> брокер сгенерирует amq.gen-...; exclusive + autoDelete -> очередь умрёт вместе с процессом
-const { queue } = await this.channel.assertQueue('', { exclusive: true, autoDelete: true });
-await this.channel.bindQueue(queue, EXCHANGES.events, ROUTING_KEYS.status);
-await this.channel.consume(queue, (msg) => {
+const { queue } = await channel.assertQueue('', { exclusive: true, autoDelete: true });
+await channel.bindQueue(queue, EXCHANGES.events, ROUTING_KEYS.status);
+await channel.consume(queue, (msg) => {
   if (!msg) return;
   this.statusEvents$.next(JSON.parse(msg.content.toString()));
 }, { noAck: true }); // потеря уведомления безвредна: UI перечитает статус из MySQL
 
-publishCommand(type, serverId, requestedBy) {
-  this.requireChannel().publish(EXCHANGES.commands, ROUTING_KEYS[type], this.encode(message), {
-    persistent: true,
-    messageId: message.messageId,
-    contentType: 'application/json',
+publishCommand(type, serverId, requestedBy): Promise<void> {
+  const channel = this.requireChannel();
+  return new Promise((resolve, reject) => {
+    channel.publish(EXCHANGES.commands, ROUTING_KEYS[type], this.encode(message), {
+      persistent: true,
+      messageId: message.messageId,
+      contentType: 'application/json',
+    }, (error) => (error ? reject(new Error('RabbitMQ rejected the command')) : resolve()));
   });
 }
 ```
 
 Почему у каждого api своя эксклюзивная очередь: если бы все инстансы читали одну именованную очередь, сработали бы competing consumers — событие получил бы один api, а SSE-клиент, подключённый к другому, его бы не увидел. Fanout + очередь на инстанс = каждый api получает каждое событие.
 
-Оба сервиса делают `assertExchange` на общие exchanges — объявление идемпотентно, поэтому порядок старта api и worker не важен. Очередь команд объявляет только worker: если api опубликует команду до первого старта воркера, привязки ещё нет и сообщение пропадёт (в compose это закрыто порядком запуска, в проде — объявлением топологии при деплое или с обеих сторон).
+Оба сервиса делают `assertExchange` на общие exchanges и `assertQueue` на очередь команд — объявление идемпотентно, поэтому порядок старта api и worker не важен. Очередь команд объявляют оба намеренно: если бы её объявлял только worker, команда, опубликованная до его первого старта, ушла бы в exchange без привязок и пропала. Параметры очереди (`SERVER_COMMANDS_QUEUE`) и routing keys (`COMMAND_ROUTING_KEYS`) лежат в `packages/contracts`: аргументы обязаны совпадать до байта, иначе второй assert получит `PRECONDITION_FAILED`.
+
+### Переподключение
+
+amqplib сам не переподключается, поэтому в обоих сервисах одинаковая схема:
+
+- при старте — до 10 попыток `amqp.connect` с паузой 2 с, потом процесс падает, и его перезапускает оркестратор;
+- на `close` соединения канал обнуляется, затем `scheduleReconnect` с экспоненциальной паузой 2 с → 4 с → … → максимум 30 с, пока брокер не вернётся;
+- ошибка канала (например, `PRECONDITION_FAILED`) закрывает и соединение — все сбои восстанавливаются одним путём.
+
+В api `isConnected()` означает «есть живой канал», поэтому во время обрыва `/api/health` отдаёт 503 `degraded`, а `publishCommand` — ошибку. Проверено вживую: остановил брокер — 503 и `rabbit: false`, вернул — 200 без рестарта api.
+
+В worker подписка `consume` живёт на канале и умирает вместе с ним. Поэтому consumer регистрируется через `RabbitService.onChannel(listener)`: listener вызывается с текущим каналом и заново с каждым новым. ack/nack идут в тот канал, который доставил сообщение (`onMessage(msg, channel)`): delivery tag имеет смысл только внутри него. Ошибку обработки consumer ловит (`.catch` с warn) — если канал умер посреди обработки, неподтверждённое сообщение брокер доставит снова, а unhandled rejection не уронит процесс.
 
 ### Почему amqplib, а не @nestjs/microservices
 
@@ -430,13 +455,13 @@ publishCommand(type, serverId, requestedBy) {
 ## В MiniCloud
 
 - [packages/contracts/src/messaging.ts](https://github.com/ScobarDen/minicloud/blob/main/packages/contracts/src/messaging.ts) — все имена exchanges, очередей, routing keys, `ATTEMPT_HEADER = 'x-attempt'`, `MAX_ATTEMPTS = 3`. Один источник правды для api и worker.
-- [apps/worker/src/rabbit/rabbit.service.ts](https://github.com/ScobarDen/minicloud/blob/main/apps/worker/src/rabbit/rabbit.service.ts) — объявление всей топологии команд, prefetch.
+- [apps/worker/src/rabbit/rabbit.service.ts](https://github.com/ScobarDen/minicloud/blob/main/apps/worker/src/rabbit/rabbit.service.ts) — объявление всей топологии команд, prefetch, переподключение и `onChannel`.
 - [apps/worker/src/provisioning/server-command.consumer.ts](https://github.com/ScobarDen/minicloud/blob/main/apps/worker/src/provisioning/server-command.consumer.ts) — ack / retry + ack / nack в DLQ.
-- [apps/api/src/messaging/rabbit.service.ts](https://github.com/ScobarDen/minicloud/blob/main/apps/api/src/messaging/rabbit.service.ts) — publishCommand с `persistent: true`, эксклюзивная очередь событий, `noAck: true` для событий.
+- [apps/api/src/messaging/rabbit.service.ts](https://github.com/ScobarDen/minicloud/blob/main/apps/api/src/messaging/rabbit.service.ts) — confirm-канал, `publishCommand` с `persistent: true`, который ждёт подтверждения брокера, объявление очереди команд, эксклюзивная очередь событий с `noAck: true`, переподключение и `isConnected()` для health.
 - [docker-compose.yml](https://github.com/ScobarDen/minicloud/blob/main/docker-compose.yml) — образ `rabbitmq:4.0-management-alpine`, UI на `:15672`, healthcheck `rabbitmq-diagnostics -q ping`, фиксированный `hostname` (иначе новый контейнер = новый узел = пустой брокер).
 - Поиграться: поставь `PROVISION_FAILURE_RATE=1` и смотри в UI, как сообщение ходит по `retry` и оседает в `dlq`.
 
-Что бы улучшил (честно, этого нет в коде): publisher confirms (`createConfirmChannel`) для команд; автоматический reconnect при падении брокера (сейчас переподключение только на старте); quorum-очереди в кластере; `x-delivery-limit` как страховку.
+Что бы улучшил (честно, этого нет в коде): transactional outbox для дыры между коммитом и публикацией; healthcheck воркера (жив ли канал и подписка); jitter в паузе переподключения, чтобы реплики не ломились в брокер синхронно; quorum-очереди в кластере; `x-delivery-limit` как страховку.
 
 ## Вопросы на собеседовании
 
@@ -493,7 +518,7 @@ Quorum — реплицируемая по Raft очередь, пережива
 :::
 
 ::: details Почему amqplib, а не @nestjs/microservices?
-Транспорт Nest RMQ создаёт одну очередь на сервис и прячет exchanges, поэтому DLX, retry-очереди и ручные ack делаются через обходы. Голый amqplib даёт явный контроль над топологией. Минус — больше кода и самому писать reconnect.
+Транспорт Nest RMQ создаёт одну очередь на сервис и прячет exchanges, поэтому DLX, retry-очереди и ручные ack делаются через обходы. Голый amqplib даёт явный контроль над топологией. Минус — больше кода и самому писать reconnect (в MiniCloud он есть: экспоненциальная пауза до 30 с и `onChannel` для повторной подписки).
 :::
 
 ::: details Что смотреть в management UI при проблемах?
@@ -503,7 +528,7 @@ Ready растёт — потребители не успевают или их 
 ## Шпаргалка
 
 - Producer → exchange (routing key) → binding (binding key) → queue → consumer (ack).
-- Одно connection на процесс, много channels. amqplib сам не переподключается.
+- Одно connection на процесс, много channels. amqplib сам не переподключается — в MiniCloud свой `scheduleReconnect` (2 с ×2 до 30 с) и `onChannel` для повторного `consume`.
 - direct = точно, fanout = всем, topic = `*` одно слово / `#` ноль+, headers = по заголовкам, default = по имени очереди.
 - Надёжность: durable queue + persistent message + publisher confirms + manual ack.
 - Аргументы очереди неизменяемы: другой assert = `PRECONDITION_FAILED` и закрытый канал.

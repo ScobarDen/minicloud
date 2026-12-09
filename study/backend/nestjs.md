@@ -570,12 +570,11 @@ export class AppModule implements NestModule {
 ```ts
 // api: RabbitService
 async onModuleInit() {
-  this.connection = await this.connectWithRetry();
-  this.channel = await this.connection.createChannel();
-  await this.channel.assertExchange(EXCHANGES.commands, 'direct', { durable: true });
-  /* ... */
+  await this.connect(STARTUP_ATTEMPTS); // connectWithRetry + createConfirmChannel + топология + reconnect на close
 }
 async onModuleDestroy() {
+  this.shuttingDown = true; // чтобы close соединения не запустил переподключение
+  clearTimeout(this.reconnectTimer);
   this.statusEvents$.complete();
   await this.connection?.close().catch(() => undefined);
 }
@@ -583,12 +582,14 @@ async onModuleDestroy() {
 
 ```ts
 // worker: consumer стартует в onApplicationBootstrap, когда RabbitService.onModuleInit
-// уже объявил топологию
+// уже объявил топологию; onChannel повторяет подписку после каждого переподключения
 @Injectable()
 export class ServerCommandConsumer implements OnApplicationBootstrap {
   async onApplicationBootstrap(): Promise<void> {
-    await this.rabbit.channel.consume(QUEUES.serverCommands, (msg) => {
-      if (msg) void this.onMessage(msg);
+    await this.rabbit.onChannel(async (channel) => {
+      await channel.consume(QUEUES.serverCommands, (msg) => {
+        if (msg) this.onMessage(msg, channel).catch((e) => this.logger.warn(String(e)));
+      });
     });
   }
 }

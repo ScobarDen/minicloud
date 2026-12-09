@@ -126,10 +126,11 @@ export class ServersService {
     }
 
     // Публикация после коммита, поэтому worker никогда не увидит сервер,
-    // которого ещё нет. Обратная дыра (коммит прошёл, публикация потерялась)
-    // оставляет сервер в "pending"; её закрыл бы паттерн outbox,
-    // см. docs/adr/0001.
-    this.rabbit.publishCommand('provision', server.id, actorOf(user));
+    // которого ещё нет. Ждём подтверждения брокера (publisher confirm): если он
+    // не принял команду, клиент получит ошибку, а не ложный 202. Дыра "коммит
+    // прошёл, публикация не удалась" всё равно остаётся — сервер висит в
+    // "pending"; её закрыл бы паттерн outbox, см. docs/adr/0001.
+    await this.rabbit.publishCommand('provision', server.id, actorOf(user));
     this.announce(server, null);
     return server;
   }
@@ -137,7 +138,7 @@ export class ServersService {
   async command(user: JwtPayload, id: string, command: UserCommand): Promise<ServerEntity> {
     const server = await this.getVisible(user, id);
     await this.transition(server, COMMAND_TARGET[command], actorOf(user));
-    this.rabbit.publishCommand(command, server.id, actorOf(user));
+    await this.rabbit.publishCommand(command, server.id, actorOf(user));
     return server;
   }
 
@@ -146,7 +147,7 @@ export class ServersService {
     const server = await this.servers.findOneBy({ id });
     if (!server) throw new NotFoundException('Server not found');
     await this.transition(server, 'pending', actor);
-    this.rabbit.publishCommand('provision', server.id, actor);
+    await this.rabbit.publishCommand('provision', server.id, actor);
     return server;
   }
 

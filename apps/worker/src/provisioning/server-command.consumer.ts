@@ -14,7 +14,7 @@ import {
   QUEUES,
   type ServerCommandMessage,
 } from '@minicloud/contracts';
-import type { ConsumeMessage } from 'amqplib';
+import type { Channel, ConsumeMessage } from 'amqplib';
 import { RabbitService } from '../rabbit/rabbit.service';
 import { ServerCommandHandler } from './server-command.handler';
 
@@ -29,16 +29,26 @@ export class ServerCommandConsumer implements OnApplicationBootstrap {
 
   // OnApplicationBootstrap выполняется после всех OnModuleInit, поэтому
   // соединение и топология из RabbitService готовы до начала чтения очереди.
+  // onChannel повторяет подписку после каждого переподключения.
   async onApplicationBootstrap(): Promise<void> {
-    await this.rabbit.channel.consume(QUEUES.serverCommands, (msg) => {
-      if (msg) void this.onMessage(msg);
+    await this.rabbit.onChannel(async (channel) => {
+      await channel.consume(QUEUES.serverCommands, (msg) => {
+        if (!msg) return;
+        // Если канал умер посреди обработки, ack/publish бросят исключение.
+        // Это не страшно: брокер доставит сообщение заново. Главное — не дать
+        // unhandled rejection уронить процесс.
+        this.onMessage(msg, channel).catch((error: unknown) =>
+          this.logger.warn(`Delivery left unacknowledged: ${String(error)}`),
+        );
+      });
+      this.logger.log(`Consuming ${QUEUES.serverCommands}`);
     });
-    this.logger.log(`Consuming ${QUEUES.serverCommands}`);
   }
 
-  async onMessage(msg: ConsumeMessage): Promise<void> {
-    const channel = this.rabbit.channel;
-
+  // ack/nack обязаны идти в тот канал, который доставил сообщение: delivery tag
+  // имеет смысл только внутри него, а ack чужого тега брокер считает ошибкой и
+  // закрывает канал.
+  async onMessage(msg: ConsumeMessage, channel: Channel = this.rabbit.channel): Promise<void> {
     let command: ServerCommandMessage;
     try {
       command = JSON.parse(msg.content.toString()) as ServerCommandMessage;

@@ -320,7 +320,7 @@ Postmortem — документ разбора, **blameless** (без поиск
 
 Что есть:
 
-- [health.controller.ts](https://github.com/ScobarDen/minicloud/blob/main/apps/api/src/health/health.controller.ts) — `GET /api/health` без версии и без авторизации: `SELECT 1` в MySQL + `rabbit.isConnected()`; 200 `ok` или 503 `degraded`. По смыслу это **readiness**.
+- [health.controller.ts](https://github.com/ScobarDen/minicloud/blob/main/apps/api/src/health/health.controller.ts) — `GET /api/health` без версии и без авторизации: `SELECT 1` в MySQL + `rabbit.isConnected()`; 200 `ok` или 503 `degraded`. `isConnected()` — это «есть живой канал»: на обрыве соединения канал обнуляется, поэтому во время переподключения к RabbitMQ health честно отдаёт 503 (проверено вживую: остановил брокер — `rabbit: false`, вернул — 200). По смыслу это **readiness**.
 - [docker-compose.yml](https://github.com/ScobarDen/minicloud/blob/main/docker-compose.yml) — healthcheck'и у mysql (`mysqladmin ping`), rabbitmq (`rabbitmq-diagnostics -q ping`), api (`wget /api/health`); `depends_on: condition: service_healthy` выстраивает порядок старта. У worker healthcheck нет.
 - Логи — встроенный Nest `Logger` (текст, не JSON) с полезным контекстом: в [server-command.consumer.ts](https://github.com/ScobarDen/minicloud/blob/main/apps/worker/src/provisioning/server-command.consumer.ts) — тип команды, serverId, номер попытки; в [server-command.handler.ts](https://github.com/ScobarDen/minicloud/blob/main/apps/worker/src/provisioning/server-command.handler.ts) — каждый переход `from -> to` и пропуск дубликатов.
 - `messageId` в каждой команде ([messaging.ts](https://github.com/ScobarDen/minicloud/blob/main/packages/contracts/src/messaging.ts)) — задел для корреляции и дедупликации.

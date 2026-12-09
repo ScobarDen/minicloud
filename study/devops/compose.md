@@ -190,7 +190,7 @@ depends_on:
 - `service_completed_successfully` — для одноразовых задач (миграции). Если `migrate` упал с ненулевым кодом, `api` не стартует вовсе — и это правильно.
 
 ::: info depends_on работает только при старте
-Если MySQL упадёт позже, compose не остановит api. Приложение само должно уметь переподключаться — поэтому в `RabbitService` MiniCloud есть `connectWithRetry`.
+Если MySQL или RabbitMQ упадёт позже, compose не остановит api. Приложение само должно уметь переподключаться. В MiniCloud пул mysql2 под TypeORM открывает новые соединения при следующих запросах, а `RabbitService` в api и worker при старте делает до 10 попыток `connectWithRetry`, а на обрыве — `scheduleReconnect` с паузой 2 с → ×2 → максимум 30 с.
 :::
 
 ## healthcheck
@@ -206,7 +206,7 @@ healthcheck:
 
 - `test: ['CMD', ...]` — exec без shell; `['CMD-SHELL', '...']` — через `sh -c` (нужно для `$VAR`, `||`, пайпов).
 - Утилита для проверки должна **быть в образе**. В alpine `wget` входит в busybox, `curl` — нет. В distroless нет ни того ни другого.
-- Хороший healthcheck проверяет, может ли сервис делать работу: `/api/health` в MiniCloud отвечает 200, только если живы и MySQL, и RabbitMQ, иначе 503.
+- Хороший healthcheck проверяет, может ли сервис делать работу: `/api/health` в MiniCloud отвечает 200, только если живы и MySQL, и RabbitMQ, иначе 503. Пока api переподключается к брокеру, канала нет, и health честно отдаёт 503 `degraded`; брокер вернулся — снова 200 без рестарта.
 
 ## Restart policies
 

@@ -213,13 +213,21 @@ WHERE owner_id = ? AND status <> 'deleted'
 ORDER BY created_at DESC LIMIT 20 OFFSET 0;
 ```
 
-Примерно:
+Было — только с индексами из первой миграции:
 
 ```text
 type: ref   key: uq_servers_owner_idempotency   Extra: Using where; Using filesort
 ```
 
-Индекс `(owner_id, idempotency_key)` используется по левому префиксу `owner_id`, но сортировка по `created_at` идёт отдельно (filesort). Пока у клиента десятки серверов — незаметно. Если бы клиентов с тысячами серверов было много, я бы добавил `KEY (owner_id, created_at)`.
+Индекс `(owner_id, idempotency_key)` используется по левому префиксу `owner_id`, но сортировка по `created_at` идёт отдельно (filesort). Пока у клиента десятки серверов — незаметно, но на клиенте с тысячами серверов каждая страница списка сортирует их все заново.
+
+Стало — после миграции [1733650000001-ServersOwnerCreatedIndex.ts](https://github.com/ScobarDen/minicloud/blob/main/apps/api/src/database/migrations/1733650000001-ServersOwnerCreatedIndex.ts) с `idx_servers_owner_created (owner_id, created_at)`:
+
+```text
+type: ref   key: idx_servers_owner_created   Extra: Using where; Backward index scan
+```
+
+Равенство по `owner_id`, внутри него строки уже лежат по `created_at`, и `DESC` MySQL читает обратным проходом по индексу. `filesort` исчез, `LIMIT 20` останавливает чтение на 20-й подходящей строке. `Using where` остаётся из-за `status <> 'deleted'`: это условие проверяется на каждой строке, в индексе его нет.
 
 ### Разбор: поиск в консоли поддержки
 
@@ -346,29 +354,29 @@ LIMIT 20;
 
 ## В MiniCloud
 
-Все индексы — в миграции [`1733650000000-InitSchema.ts`](https://github.com/ScobarDen/minicloud/blob/main/apps/api/src/database/migrations/1733650000000-InitSchema.ts):
+Индексы — в миграции [`1733650000000-InitSchema.ts`](https://github.com/ScobarDen/minicloud/blob/main/apps/api/src/database/migrations/1733650000000-InitSchema.ts), а `idx_servers_owner_created` — в отдельной [1733650000001-ServersOwnerCreatedIndex.ts](https://github.com/ScobarDen/minicloud/blob/main/apps/api/src/database/migrations/1733650000001-ServersOwnerCreatedIndex.ts):
 
-| Индекс                         | Колонки                     | Зачем                                                                   | Какой запрос обслуживает                                                                                                                    |
-| ------------------------------ | --------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `plans` PRIMARY                | `id` (slug)                 | Кластерный, натуральный ключ                                            | `PlansService.getById()`, JOIN в отчёте (`eq_ref`)                                                                                          |
-| `users` PRIMARY                | `id`                        | Кластерный                                                              | `UsersService.getById()`, JOIN из `servers`                                                                                                 |
-| `uq_users_email`               | `email`                     | Бизнес-правило «один e-mail — один аккаунт» + быстрый логин             | `findByEmailWithPassword()`, `existsBy({ email })` при регистрации                                                                          |
-| `servers` PRIMARY              | `id`                        | Кластерный                                                              | `findOneBy({ id })`, compare-and-set `UPDATE ... WHERE id = ? AND status = ?` (`const`)                                                     |
-| `uq_servers_owner_idempotency` | `owner_id, idempotency_key` | Идемпотентность заказа силами базы                                      | `findOneBy({ ownerId, idempotencyKey })` в `order()`; по левому префиксу — список серверов клиента; заодно индекс для FK `fk_servers_owner` |
-| `idx_servers_status`           | `status`                    | Фильтр по статусу в консоли поддержки                                   | `searchServers({ status })`; выгоден для редких статусов (`failed`, `pending`), для `running` селективность низкая                          |
-| `idx_servers_created`          | `created_at`                | Сортировка «новые сверху» без filesort                                  | `searchServers()` без фильтров: `ORDER BY created_at DESC LIMIT 20` — обратный проход по индексу                                            |
-| `fk_servers_plan` (неявный)    | `plan_id`                   | InnoDB **требует** индекс на FK и создаёт его сам, если подходящего нет | JOIN с `plans` в `statusSummary()`, проверка FK                                                                                             |
-| `server_events` PRIMARY        | `id`                        | Кластерный                                                              | —                                                                                                                                           |
-| `idx_server_events_server`     | `server_id, created_at`     | История сервера уже отсортированной + индекс для FK                     | `ServersService.history()`: `WHERE server_id = ? ORDER BY created_at` — `ref` без filesort                                                  |
+| Индекс                         | Колонки                     | Зачем                                                                   | Какой запрос обслуживает                                                                                                                     |
+| ------------------------------ | --------------------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `plans` PRIMARY                | `id` (slug)                 | Кластерный, натуральный ключ                                            | `PlansService.getById()`, JOIN в отчёте (`eq_ref`)                                                                                           |
+| `users` PRIMARY                | `id`                        | Кластерный                                                              | `UsersService.getById()`, JOIN из `servers`                                                                                                  |
+| `uq_users_email`               | `email`                     | Бизнес-правило «один e-mail — один аккаунт» + быстрый логин             | `findByEmailWithPassword()`, `existsBy({ email })` при регистрации                                                                           |
+| `servers` PRIMARY              | `id`                        | Кластерный                                                              | `findOneBy({ id })`, compare-and-set `UPDATE ... WHERE id = ? AND status = ?` (`const`)                                                      |
+| `uq_servers_owner_idempotency` | `owner_id, idempotency_key` | Идемпотентность заказа силами базы                                      | `findOneBy({ ownerId, idempotencyKey })` в `order()`; заодно индекс для FK `fk_servers_owner`                                                |
+| `idx_servers_status`           | `status`                    | Фильтр по статусу в консоли поддержки                                   | `searchServers({ status })`; выгоден для редких статусов (`failed`, `pending`), для `running` селективность низкая                           |
+| `idx_servers_created`          | `created_at`                | Сортировка «новые сверху» без filesort                                  | `searchServers()` без фильтров: `ORDER BY created_at DESC LIMIT 20` — обратный проход по индексу                                             |
+| `idx_servers_owner_created`    | `owner_id, created_at`      | Список клиента уже отсортированным                                      | `ServersService.list()`: `WHERE owner_id = ? AND status <> 'deleted' ORDER BY created_at DESC` — `ref` + `Backward index scan`, без filesort |
+| `fk_servers_plan` (неявный)    | `plan_id`                   | InnoDB **требует** индекс на FK и создаёт его сам, если подходящего нет | JOIN с `plans` в `statusSummary()`, проверка FK                                                                                              |
+| `server_events` PRIMARY        | `id`                        | Кластерный                                                              | —                                                                                                                                            |
+| `idx_server_events_server`     | `server_id, created_at`     | История сервера уже отсортированной + индекс для FK                     | `ServersService.history()`: `WHERE server_id = ? ORDER BY created_at` — `ref` без filesort                                                   |
 
-Как рассказать: «Индексы проектировал под конкретные запросы: история событий — составной `(server_id, created_at)`, чтобы фильтр и сортировка шли по одному индексу. Уникальный `(owner_id, idempotency_key)` — это бизнес-ограничение, последняя линия обороны от двойного заказа, а заодно индекс под FK и список серверов клиента».
+Как рассказать: «Индексы проектировал под конкретные запросы: история событий — составной `(server_id, created_at)`, чтобы фильтр и сортировка шли по одному индексу. Уникальный `(owner_id, idempotency_key)` — это бизнес-ограничение, последняя линия обороны от двойного заказа, а заодно индекс под FK. Список серверов клиента сначала шёл по его префиксу с filesort; увидел это в EXPLAIN и отдельной миграцией добавил `(owner_id, created_at)` — теперь `Backward index scan` без сортировки».
 
 Что бы улучшил:
 
-- `KEY (owner_id, created_at)` для `list()` клиента — убрать filesort.
 - Поиск поддержки `LIKE '%q%'` и `OR` — полный скан; на росте данных FULLTEXT или отдельный поисковый индекс.
 - UUID `varchar(36)` → `BINARY(16)`: все вторичные индексы похудеют, потому что хранят PK.
-- Сущности TypeORM не описывают `idx_servers_status` и `idx_servers_created` через `@Index` — индексы живут только в миграции. Если когда-нибудь использовать `migration:generate`, черновик надо внимательно ревьюить: генератор сравнивает базу с метаданными сущностей.
+- Сущности TypeORM не описывают `idx_servers_status`, `idx_servers_created` и `idx_servers_owner_created` через `@Index` — индексы живут только в миграциях. Если когда-нибудь использовать `migration:generate`, черновик надо внимательно ревьюить: генератор сравнивает базу с метаданными сущностей.
 
 ## Вопросы на собеседовании
 

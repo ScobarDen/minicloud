@@ -39,7 +39,7 @@ describe('ServersService', () => {
   const dataSource = {
     transaction: jest.fn((work: (m: typeof manager) => unknown) => work(manager)),
   };
-  const rabbit = { publishCommand: jest.fn(), publishStatus: jest.fn() };
+  const rabbit = { publishCommand: jest.fn(async () => undefined), publishStatus: jest.fn() };
   const plans = { getById: jest.fn() };
   let service: ServersService;
 

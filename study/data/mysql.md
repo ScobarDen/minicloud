@@ -375,6 +375,8 @@ ALTER TABLE servers ADD COLUMN region VARCHAR(16) NULL, ALGORITHM=INSTANT;
 ALTER TABLE servers ADD KEY idx_servers_owner_created (owner_id, created_at), ALGORITHM=INPLACE, LOCK=NONE;
 ```
 
+Индекс `idx_servers_owner_created` в MiniCloud настоящий: его добавляет отдельная миграция [1733650000001-ServersOwnerCreatedIndex.ts](https://github.com/ScobarDen/minicloud/blob/main/apps/api/src/database/migrations/1733650000001-ServersOwnerCreatedIndex.ts) (обычным `CREATE INDEX`, InnoDB и так строит вторичный индекс online), чтобы `list()` клиента шёл без filesort — разбор EXPLAIN в [Индексах](/data/indexes).
+
 ## Когда нужен не SQL
 
 | Хранилище                      | Тип                 | Когда                                                                      | Пример для MiniCloud                                                                   |
